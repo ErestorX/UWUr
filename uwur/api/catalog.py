@@ -38,12 +38,37 @@ class RuleInPlay:
 
 @dataclass
 class Choice:
-    """A rule needing a player choice: its options ("option"), a weapon or a model."""
+    """A rule needing a player choice: its options ("option"), a weapon or a model.
+    scope: "army" (one choice for the whole army: an army or detachment rule, such as Combat
+    Doctrines) or "unit" (each unit's own); window: how long a choice holds before it can change
+    ("phase" | "turn" | "battle_round" | "battle"), None where the rule does not say."""
     rule: str
     kind: str  # "option" | "weapon" | "model"
     labels: list[str]
     side: str  # "attacker" | "defender"
     picks: int = 1
+    scope: str = "unit"
+    window: str | None = None
+
+
+@dataclass
+class Resource:
+    """Something limited a side can spend in this matchup: a stratagem (CP, once per phase across
+    the army by the core rules unless its own text says more) or an optional rule with a usage
+    limit ("once per battle, per unit"). Rules with no limit are not resources.
+    key: as the options name it ("strat:<name>", "rule:<name>"); limit: "phase" | "turn" |
+    "battle_round" | "battle" (None: none); scope: "army" (one use per limit for the whole army) or
+    "unit" (each unit its own); turn: "your" | "opponent" | "either"; usage: the rule's text for
+    it when it says more than `limit` and `scope` ("once per turn, twice per battle, per unit")."""
+    key: str
+    name: str
+    kind: str  # "stratagem" | "optional"
+    cp: int
+    limit: str | None
+    scope: str
+    phases: list[str] = field(default_factory=list)
+    turn: str = "either"
+    usage: str = ""
 
 
 @dataclass
@@ -54,11 +79,14 @@ class SituationOptions:
     optional: side -> its optional rules (to put in that Side.activated)
     choices: side -> rule name -> Choice (to put in that Side.selections, or ArmyList.selections)
     stratagems: side -> stratagem names usable in this phase that change the attack
+    resources: side -> the limited things among them (its stratagems, its optional rules with a
+    usage limit)
     Sides are "attacker" / "defender"; both can own the same rule and choose differently."""
     flags: dict[str, list[str]] = field(default_factory=dict)
     optional: dict[str, list[str]] = field(default_factory=lambda: {k: [] for k in ROLES})
     choices: dict[str, dict[str, Choice]] = field(default_factory=lambda: {k: {} for k in ROLES})
     stratagems: dict[str, list[str]] = field(default_factory=dict)
+    resources: dict[str, list[Resource]] = field(default_factory=lambda: {k: [] for k in ROLES})
 
 
 @dataclass
@@ -177,23 +205,85 @@ def faction_states(f: Faction, core: list[Stratagem]) -> set[str]:
                          *(x for ds in f.datasheets for x in [*ds.abilities, *ds.wargear_abilities])])
 
 
-def stratagem_allowed(st: Stratagem, role: str, phase: str, show_all: bool = False) -> bool:
+TURNS = ("attacker", "defender")
+
+
+def turn_allowed(st: Stratagem, role: str, phase: str, turn: str | None = None) -> bool:
+    """Can the side in this role use the stratagem in this turn (Conditions.turn: whose turn it is;
+    None: the Shooting phase is the attacker's, the Fight phase either player's)?"""
+    if turn is None and phase == "shooting":
+        turn = "attacker"
+    if turn is None:
+        return True
+    mine = role == turn
+    return not ((st.turn == "your" and not mine) or (st.turn == "opponent" and mine))
+
+
+def stratagem_allowed(st: Stratagem, role: str, phase: str, show_all: bool = False, turn: str | None = None) -> bool:
     if st.phases and phase not in st.phases:
         return False
-    if phase == "shooting":
-        if role == "attacker" and st.turn == "opponent":
-            return False
-        if role == "defender" and st.turn == "your":
-            return False
+    if not turn_allowed(st, role, phase, turn):
+        return False
     return show_all or (st.fidelity != "none" and rule_relevant(st, role))
 
 
+LIMITS = {"phase": "phase", "turn": "turn", "battle round": "battle_round", "battle": "battle"}
+USAGE = re.compile(r"^once per (phase|turn|battle round|battle), per (army|unit)$")
+# how long a choice holds, from the rule text: the first pattern found, in this order
+WINDOWS = [(re.compile(p, re.I), w) for p, w in (
+    (r"until the end of the battle\b(?! round)|for the rest of the battle", "battle"),
+    (r"until the (?:start|end) of (?:your|the) next command phase|until the end of the battle round"
+     r"|at the start of (?:the|each) battle round", "battle_round"),
+    (r"until the (?:end of the|end of your|start of your next) turn", "turn"),
+    (r"until the end of the phase", "phase"),
+    (r"declare battle formations|at the start of the (?:first battle round|battle)\b", "battle"))]
+
+
+def usage_limit(usage: str | None) -> tuple[str | None, str, str]:
+    """A rule's usage ("once per battle round, per army") as (limit, scope, the text when it says
+    more than that)."""
+    if not usage:
+        return None, "army", ""
+    m = USAGE.match(usage.strip().lower())
+    if m:
+        return LIMITS[m.group(1)], m.group(2), ""
+    m = re.search(r"once per (phase|turn|battle round|battle)", usage, re.I)
+    return (LIMITS[m.group(1).lower()] if m else None), ("unit" if "per unit" in usage.lower() else "army"), usage
+
+
+def choice_window(rule: Rule) -> str | None:
+    return next((w for p, w in WINDOWS if p.search(rule.text or "")), None)
+
+
+def resources(names: list[str], optional: list[str], rules: list[Rule], pool: list[Stratagem]) -> list[Resource]:
+    """The limited things among a side's offered stratagems and optional rules."""
+    out = []
+    by_name = {s.name: s for s in pool}
+    for name in names:
+        st = by_name[name]
+        limit, scope, more = usage_limit(st.usage) if st.usage else ("phase", "army", "")
+        out.append(Resource(f"strat:{name}", name, "stratagem", st.cp or 0, limit, scope, list(st.phases),
+                            st.turn or "either", more))
+    named = {r.name: r for r in rules} | {slug(r.name): r for r in rules}
+    for name in optional:
+        rule = named.get(name)
+        if rule is None or not rule.usage:
+            continue
+        limit, scope, more = usage_limit(rule.usage)
+        out.append(Resource(f"rule:{rule.name}", rule.name, "optional", 0, limit, scope, usage=more))
+    return out
+
+
 def situation_options(att: BuiltSide, dfn: BuiltSide, phase: str, managed: set[str],
-                      pools: dict[str, list[Stratagem]]) -> SituationOptions:
+                      pools: dict[str, list[Stratagem]], turn: str | None = None) -> SituationOptions:
     """managed: states set anywhere in either faction (faction_states); pools: role -> the side's
-    stratagem pool (detachments + core)."""
+    stratagem pool (detachments + core); turn: Conditions.turn."""
     sides = {"attacker": att, "defender": dfn}
-    in_play = {k: [x.rule for x in rules_in_play(b)] for k, b in sides.items()}
+    played = {k: rules_in_play(b) for k, b in sides.items()}
+    in_play = {k: [x.rule for x in v] for k, v in played.items()}
+    # rules owned army-wide (army and detachment rules): one choice for the whole army
+    army_wide = {k: {x.rule.name for x in v if x.source not in {ds.name for ds in sides[k].datasheets}
+                     and x.source not in ("enhancement", "stratagem")} for k, v in played.items()}
     own = {"attacker": set_flags(in_play["attacker"]), "target": set_flags(in_play["defender"])}
 
     def offered(name: str) -> bool:
@@ -226,7 +316,9 @@ def situation_options(att: BuiltSide, dfn: BuiltSide, phase: str, managed: set[s
                     kind = "option" if e.select.startswith("option:") else e.select
                     picks = 1 if rule.picks_detachment and rule.picks_detachment not in {
                         d.name for d in sides[k].detachments} else rule.picks
-                    ch = choices.setdefault(rule.name, Choice(rule.name, kind, [], k, picks))
+                    ch = choices.setdefault(rule.name, Choice(
+                        rule.name, kind, [], k, picks,
+                        "army" if kind == "option" and rule.name in army_wide[k] else "unit", choice_window(rule)))
                     if kind == "option":
                         label = e.select[7:]
                         if label not in ch.labels:
@@ -235,7 +327,9 @@ def situation_options(att: BuiltSide, dfn: BuiltSide, phase: str, managed: set[s
             for need in rule.grants.values():
                 for n in need:
                     if n.startswith("option:"):
-                        ch = choices.setdefault(rule.name, Choice(rule.name, "option", [], k, rule.picks))
+                        ch = choices.setdefault(rule.name, Choice(
+                            rule.name, "option", [], k, rule.picks, "army" if rule.name in army_wide[k] else "unit",
+                            choice_window(rule)))
                         if n[7:] not in ch.labels:
                             ch.labels.append(n[7:])
     for ch in (c for k in ROLES for c in out.choices[k].values()):  # weapon / model: the owner's
@@ -246,8 +340,9 @@ def situation_options(att: BuiltSide, dfn: BuiltSide, phase: str, managed: set[s
             ch.labels = sorted({m.type for m in unit.models})
     for f in STANDARD_FLAGS.get(phase, []):
         out.flags.setdefault(f, [])
-    out.stratagems = {k: [s.name for s in pools[k] if stratagem_allowed(s, k, phase)
+    out.stratagems = {k: [s.name for s in pools[k] if stratagem_allowed(s, k, phase, turn=turn)
                           and stratagem_targets(s, sides[k]) is not False] for k in ROLES}
+    out.resources = {k: resources(out.stratagems[k], out.optional[k], in_play[k], pools[k]) for k in ROLES}
     return out
 
 

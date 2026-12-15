@@ -6,7 +6,7 @@ from ..army import Unit, attach_all, build_unit
 from ..db import Database
 from ..keywords import keyword_set
 from ..model import Datasheet, Detachment, Enhancement, Faction, PointsCost, Rule, Stratagem
-from .specs import Side, UnitSpec
+from .specs import Side, UnitSpec, UnitState
 
 
 class ApiError(ValueError):
@@ -117,6 +117,25 @@ def stratagem_pool(db: Database, dets: list[Detachment]) -> list[Stratagem]:
     return out
 
 
+def apply_state(unit: Unit, state: UnitState) -> None:
+    """A unit part-way through the battle: its lost models destroyed, wounds left on the others
+    (under their W, wargear such as a Storm Shield included)."""
+    from ..engine.resolve import Situation, apply_static_characteristics
+    models = {m.name: m for m in unit.models}
+    unknown = [n for n in [*state.lost, *state.wounds] if n not in models]
+    if unknown:
+        raise ApiError(f"{unit.name} has no model {unknown[0]!r} (its models: {', '.join(models)})")
+    apply_static_characteristics(unit, unit, Situation(), "target")
+    for name, n in state.wounds.items():
+        m = models[name]
+        if name not in state.lost and not 0 <= n < m.stat("W"):
+            raise ApiError(f"{name}: {n} wounds lost, its W is {m.stat('W')}")
+    for m in unit.models:
+        m.stats, m.bonus_wounds = {}, 0
+        m.destroyed = m.name in state.lost
+        m.wounds_lost = 0 if m.destroyed else state.wounds.get(m.name, 0)
+
+
 def build_side(db: Database, f: Faction, side: Side, selections: dict | None = None) -> BuiltSide:
     """selections: Situation.selections (options a granted army rule may need)."""
     notes: list[str] = []
@@ -160,6 +179,8 @@ def build_side(db: Database, f: Faction, side: Side, selections: dict | None = N
         give(side.enhancement, None)
 
     grant_army_rules(unit, f, [r for d in dets for r in d.rules] + given, selections)
+    if side.state:
+        apply_state(unit, side.state)
 
     wanted_strats = set(side.stratagems)
     picked = [s for s in stratagem_pool(db, dets) if s.name in wanted_strats]

@@ -1,0 +1,143 @@
+"""Building blocks for apps planning several steps of a battle (docs/api.md): a unit part-way
+through the battle (UnitState), several attacks into one unit (Engine.sequence), whose turn it is
+(Conditions.turn), what a side can spend (resources), how far a choice reaches (Choice.scope /
+window), what a unit is like (Engine.profile) and charge odds (Engine.charge)."""
+import unittest
+
+from uwur.api import ApiError, Attack, Conditions, Engine, Side, UnitSpec, UnitState
+from uwur.api.profile import _p_roll
+
+from .helpers import DB_ROOT, SM, needs_db
+
+AM = "astra_militarum"
+CSM = "chaos_space_marines"
+
+
+class ChargeRoll(unittest.TestCase):
+    def test_odds(self):
+        self.assertAlmostEqual(_p_roll(7, 0, None), 21 / 36)
+        self.assertAlmostEqual(_p_roll(7, 1, None), 26 / 36)
+        p = 21 / 36
+        self.assertAlmostEqual(_p_roll(7, 0, "all"), p + (1 - p) * p)
+        self.assertLess(_p_roll(9, 0, "ones"), _p_roll(9, 0, "one"))
+        self.assertEqual(_p_roll(2, 0, None), 1.0)
+
+
+@needs_db
+class Blocks(unittest.TestCase):
+    engine = Engine(DB_ROOT)
+    boyz = Side.of("orks", "Boyz")
+
+    @staticmethod
+    def intercessors(**kw) -> Side:
+        return Side.of(SM, "Intercessor Squad", counts={"Intercessor": 9, "Intercessor Sergeant": 1}, **kw)
+
+    def test_unit_state(self):
+        lost = UnitState(lost=[f"Intercessor#{i}" for i in range(5)])
+        hurt, five = self.intercessors(state=lost), Side.of(SM, "Intercessor Squad")
+        near = Conditions(distance=12)
+        # attacking: only the models left; defending: the same as a unit built with them
+        self.assertEqual(self.engine.duel(hurt, self.boyz, near).expected, self.engine.duel(five, self.boyz, near).expected)
+        a = self.engine.duel(self.boyz, hurt, Conditions(phase="fight"), trials=500)
+        b = self.engine.duel(self.boyz, five, Conditions(phase="fight"), trials=500)
+        self.assertEqual((a.defender["models"], a.defender["wounds"], a.sim["wounds_dist"]),
+                         (5, 10, b.sim["wounds_dist"]))
+        self.assertEqual(Side.from_dict(hurt.to_dict()), hurt)
+        # Damaged 1-6: -1 to hit with 6 wounds left
+        raider = self.engine.duel(Side.of(SM, "Land Raider", state=UnitState(wounds={"Land Raider": 10})), self.boyz, near)
+        self.assertEqual({p["hit_mod"] for p in raider.pools}, {-1})
+        for bad in (UnitState(wounds={"Land Raider": 16}), UnitState(lost=["Land Raider#3"])):
+            with self.assertRaises(ApiError):
+                self.engine.duel(self.boyz, Side.of(SM, "Land Raider", state=bad))
+
+    def test_leader_left_alone(self):
+        spec = UnitSpec("Kasrkin", attached=[UnitSpec("Cadian Castellan")])
+        led = self.engine.duel(Side(AM, spec), self.boyz, Conditions(distance=12))
+        self.assertTrue(all(p["sustained"] for p in led.pools))  # Senior Officer: while leading a unit
+        names = [i["name"] for i in self.engine.duel(self.boyz, Side(AM, spec)).defender["instances"] if not i["character"]]
+        alone = Side(AM, spec, state=UnitState(lost=names))
+        r = self.engine.duel(alone, self.boyz, Conditions(distance=12))
+        self.assertEqual(r.attacker["models"], 1)
+        self.assertFalse(any(p["sustained"] for p in r.pools))
+        self.assertNotIn("Kasrkin", {x.source for x in self.engine.rules(alone)})
+
+    def test_sequence(self):
+        rifles, near = Side.of(SM, "Intercessor Squad"), Conditions(distance=12)
+        duel = self.engine.duel(rifles, self.boyz, near, trials=4000)
+        one = self.engine.sequence(self.boyz, [Attack(rifles, near)], trials=4000)
+        self.assertEqual((one.steps[0].wounds_dist, one.steps[0].kills_dist), (duel.sim["wounds_dist"], duel.sim["kills_dist"]))
+        # carry-over: two attacks destroy a Captain more often than two separate chances would
+        captain, choppas = Side.of(SM, "Captain"), Attack(Side.of("orks", "Boyz"), Conditions(phase="fight"))
+        p = self.engine.sequence(captain, [choppas]).p_destroyed
+        two = self.engine.sequence(captain, [choppas, choppas])
+        self.assertGreater(two.p_destroyed, p)
+        self.assertGreaterEqual(two.p_destroyed, 1 - (1 - p) ** 2)
+        self.assertEqual(two.steps[0].p_destroyed, p)
+        self.assertEqual(two.outcomes[0][0], UnitState(lost=["Captain"]))
+        self.assertAlmostEqual(sum(q for _, q in two.outcomes) + two.other, 1.0, places=3)
+        hurt = self.engine.sequence(Side.of(SM, "Captain", state=UnitState(wounds={"Captain": 3})), [choppas])
+        self.assertEqual(hurt.defender["wounds"], 2)
+        self.assertGreater(hurt.p_destroyed, p)
+        # expected values: each capped by what is left
+        exp = self.engine.sequence(self.boyz, [Attack(rifles, near)] * 3, trials=0)
+        self.assertLessEqual(sum(s.mean_wounds for s in exp.steps), exp.defender["wounds"] + 1e-9)
+        self.assertIsNone(exp.steps[0].p_destroyed)
+        self.assertEqual(Attack.from_dict(Attack(rifles, near).to_dict()), Attack(rifles, near))
+
+    def test_turn(self):
+        raiders = Side(CSM, UnitSpec("Legionaries"), detachments=["Renegade Raiders"])
+        offered = {t: self.engine.options(raiders, self.boyz, "fight", t).stratagems["attacker"]
+                   for t in ("attacker", "defender")}
+        self.assertIn("Ruinous Raid", offered["attacker"])      # "your turn" stratagem
+        self.assertNotIn("Ruinous Raid", offered["defender"])
+        self.assertIn("Counteroffensive", offered["defender"])  # "opponent's turn" stratagem
+        self.assertNotIn("Counteroffensive", offered["attacker"])
+        with self.assertRaises(ApiError):
+            self.engine.options(raiders, self.boyz, "shooting", "defender")
+        used = Side(CSM, UnitSpec("Legionaries"), detachments=["Renegade Raiders"], stratagems=["Ruinous Raid"])
+        r = self.engine.duel(used, self.boyz, Conditions(phase="fight", turn="defender"))
+        self.assertIn("not in this turn: Ruinous Raid", r.attacker["notes"])
+
+    def test_resources(self):
+        ba = Side("space_marines/blood_angels", UnitSpec("Assault Intercessor Squad"), detachments=["Angelic Inheritors"])
+        res = {r.key: r for r in self.engine.options(ba, self.boyz, "fight").resources["attacker"]}
+        fury = res["strat:Focused Fury"]
+        self.assertEqual((fury.kind, fury.cp, fury.limit, fury.scope, fury.phases), ("stratagem", 1, "phase", "army", ["fight"]))
+        bladeguard = Side(SM, UnitSpec("Bladeguard Veteran Squad"))
+        res = {r.key: r for r in self.engine.options(bladeguard, self.boyz, "fight").resources["attacker"]}
+        self.assertEqual((res["rule:Bladeguard"].kind, res["rule:Bladeguard"].limit, res["rule:Bladeguard"].scope),
+                         ("optional", "turn", "unit"))
+        from uwur.api.catalog import usage_limit
+        self.assertEqual(usage_limit("once per battle, per unit"), ("battle", "unit", ""))
+        self.assertEqual(usage_limit("once per turn, twice per battle, per unit"),
+                         ("turn", "unit", "once per turn, twice per battle, per unit"))
+
+    def test_choice_scope(self):
+        gladius = Side(SM, UnitSpec("Intercessor Squad"), detachments=["Gladius Task Force"])
+        doctrines = self.engine.options(gladius, self.boyz).choices["attacker"]["Combat Doctrines"]
+        self.assertEqual((doctrines.scope, doctrines.window), ("army", "battle_round"))
+        bladeguard = self.engine.options(Side(SM, UnitSpec("Bladeguard Veteran Squad")), self.boyz, "fight")
+        self.assertEqual(bladeguard.choices["attacker"]["Bladeguard"].scope, "unit")
+
+    def test_profile(self):
+        p = self.engine.profile(Side.of(SM, "Terminator Squad"))
+        self.assertEqual({(b.Sv, b.InSv, b.T) for b in p.bodies}, {(2, 4, 6)})
+        self.assertEqual((p.models, p.bodies[0].type, p.bodies[-1].count), (5, "Terminator Sergeant", 4))
+        aoc = Side(SM, UnitSpec("Intercessor Squad"), detachments=["Tactical Brethren"], stratagems=["Armour of Contempt"])
+        shot = self.engine.profile(aoc, Conditions(phase="shooting"))
+        self.assertEqual((shot.defences, shot.best), ({"ap_reduction": ["Armour of Contempt"]}, {"ap_reduction": 1}))
+        cover = self.engine.profile(Side.of(SM, "Intercessor Squad"), Conditions(phase="shooting", flags=["target.in_cover"]))
+        self.assertEqual(self.engine.profile(Side.of(SM, "Intercessor Squad")).defences, {})
+        self.assertIn("cover", cover.defences)
+        lt = self.engine.profile(Side.of(SM, "Lieutenant With Combi-weapon"))
+        self.assertEqual(lt.best["feel_no_pain"], 5)
+        self.assertEqual(self.engine.profile(Side.of("tyranids", "Zoanthropes")).defences, {})  # 6++ aura: has 4++
+
+    def test_charge(self):
+        self.assertAlmostEqual(self.engine.charge(Side.of(SM, "Intercessor Squad"), 7), round(21 / 36, 4))
+        rerolled = self.engine.charge(Side.of(SM, "Intercessor Squad", stratagems=["Command Re-Roll"]), 7)
+        self.assertGreater(rerolled, 21 / 36)
+
+
+if __name__ == "__main__":
+    unittest.main()

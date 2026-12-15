@@ -39,6 +39,27 @@ class UnitSplit:
 
 
 @dataclass
+class UnitState:
+    """What a unit has lost part-way through the battle (Side.state).
+
+    lost:   the models removed, by name as DuelResult.defender["instances"] names them
+            ("Intercessor#3", "Captain")
+    wounds: model name -> wounds lost by a model still on the table (under its W)
+    Whatever the rules derive from losses (below starting / half strength, a Leader whose bodyguard
+    is gone, Damaged X) follows from it."""
+
+    lost: list[str] = field(default_factory=list)
+    wounds: dict[str, int] = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return _to_dict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "UnitState":
+        return cls(**d)
+
+
+@dataclass
 class UnitSpec:
     """One unit of a list: a datasheet, its models and wargear, plus attached Leader/support units.
 
@@ -199,12 +220,13 @@ class Side:
     # ad-hoc effects in the UWUr DSL ("off: hit+1", "def: core Feel No Pain 5+"), each applied as one more rule of
     # the side: a buff from outside the list, or a "what if"
     extra_effects: list[str] = field(default_factory=list)
+    state: UnitState | None = None  # what the unit has lost (None: the full unit)
 
     @classmethod
     def of(cls, view: str, datasheet: str, **kw) -> "Side":
         """A one-off side: Side.of("orks", "Boyz", counts={"Boy": 19, "Boss Nob": 1})."""
         side_kw = {k: kw.pop(k) for k in ("detachments", "stratagems", "selections", "activated", "enhancement",
-                                          "support", "extra_effects") if k in kw}
+                                          "support", "extra_effects", "state") if k in kw}
         return cls(view, UnitSpec(datasheet, **kw), **side_kw)
 
     def to_dict(self) -> dict:
@@ -215,6 +237,8 @@ class Side:
         d = dict(d)
         d["unit"] = UnitSpec.from_dict(d["unit"])
         d["support"] = [Support.from_dict(s) for s in d.get("support") or []]
+        if d.get("state"):
+            d["state"] = UnitState.from_dict(d["state"])
         return cls(**d)
 
 
@@ -227,7 +251,10 @@ class Conditions:
     flags: board states, e.g. "attacker.charged", "target.in_cover" (see Engine.options)
     activated: optional rules used ("you can...", once per battle), by both sides
     selections: rule name -> chosen option / weapon / model, for both sides; a side's own
-                Side.selections / Side.activated replace these for the rules it owns"""
+                Side.selections / Side.activated replace these for the rules it owns
+    turn:     whose turn it is: "attacker" (the attacking unit's player), "defender", or None (the
+              Shooting phase is the attacker's, the Fight phase either); the stratagems offered and
+              used follow it"""
 
     phase: str = "shooting"
     distance: float | None = None
@@ -247,6 +274,7 @@ class Conditions:
     roll_mod_cap: int | None = 1
     fish_for_crits: bool = False
     use_lethal_hits: bool = True
+    turn: str | None = None
 
     def with_phase(self, phase: str) -> "Conditions":
         return replace(self, phase=phase)

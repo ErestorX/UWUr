@@ -195,22 +195,34 @@ def hunting(choices: list[WeaponChoice], weapons: list[str], keywords) -> list[s
     return out
 
 
+def chosen_weapons(att: BuiltSide, dfn: BuiltSide, sit: Situation, weapons: list[str] | None) -> list[str]:
+    """The weapons a matchup uses: best_weapons for None, else the named ones with their Hunter
+    profiles applied."""
+    if weapons is None:
+        return best_weapons(att, dfn, sit)
+    return hunting(unit_weapons(att, sit.phase), weapons, dfn.unit.keywords)
+
+
+def defender_info(dfn: BuiltSide, sit: Situation, pools) -> dict:
+    """DuelResult.defender: the defending unit as the attack finds it (after Matchup set its
+    characteristics), its allocation order against the first pool."""
+    alive = dfn.unit.alive
+    return {"name": dfn.unit.name, "points": dfn.points, "models": len(alive),
+            "wounds": sum(m.wounds_left for m in alive), "notes": dfn.notes,
+            "model_types": model_types(dfn.unit, sit, pools), "instances": instances(dfn.unit, sit, pools)}
+
+
 def run(att: BuiltSide, dfn: BuiltSide, sit: Situation, weapons: list[str] | None = None,
         trials: int = 0, seed: int | None = 1) -> DuelResult:
     """Resolve a built matchup (Engine.matchup): weapons None = best_weapons."""
-    if weapons is None:
-        weapons = best_weapons(att, dfn, sit)
-    else:
-        weapons = hunting(unit_weapons(att, sit.phase), weapons, dfn.unit.keywords)
+    weapons = chosen_weapons(att, dfn, sit, weapons)
     m = Matchup(att.unit, dfn.unit, weapons, sit)
     pools = m.pools()
-    models = len(dfn.unit.alive)
-    wounds = sum(mo.wounds_left for mo in dfn.unit.alive)
     r = DuelResult(
         attacker={"name": att.unit.name, "points": att.points, "models": len(att.unit.alive), "notes": att.notes},
-        defender={"name": dfn.unit.name, "points": dfn.points, "models": models, "wounds": wounds, "notes": dfn.notes,
-                  "model_types": model_types(dfn.unit, sit, pools), "instances": instances(dfn.unit, sit, pools)},
-        weapons=list(weapons), pools=[_pool_row(p, dfn.unit, sit) for p in pools])
+        defender=defender_info(dfn, sit, pools), weapons=list(weapons),
+        pools=[_pool_row(p, dfn.unit, sit) for p in pools])
+    models, wounds = r.defender["models"], r.defender["wounds"]
     if not pools:
         return r
     e = m.expected()

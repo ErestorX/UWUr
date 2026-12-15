@@ -7,7 +7,8 @@ from pathlib import Path
 
 from ..db import Database, default_root
 from ..model import Detachment, Enhancement, Faction, Stratagem
-from . import allocation, catalog, duel as duels, lists, matrix as matrices, split as splits, support
+from . import (allocation, catalog, duel as duels, lists, matrix as matrices, profile as profiles,
+               sequence as sequences, split as splits, support)
 from .build import ApiError, BuiltSide, build_side, sheet, stratagem_pool
 from .specs import ArmyList, Conditions, Side
 
@@ -19,6 +20,22 @@ def _locked(method):
         with self.lock:
             return method(self, *args, **kwargs)
     return run
+
+
+def _check_turn(phase: str, turn: str | None) -> None:
+    if turn not in (None, *catalog.TURNS):
+        raise ApiError(f"turn must be one of {catalog.TURNS} or None, not {turn!r}")
+    if phase == "shooting" and turn == "defender":
+        raise ApiError("a unit shoots in its own player's turn: the Shooting phase with turn='defender'")
+
+
+def _in_turn(built: BuiltSide, role: str, cond: Conditions) -> BuiltSide:
+    """The side without the stratagems it cannot use in this turn (Stratagem.turn)."""
+    kept = [r for r in built.rules if not isinstance(r, Stratagem) or catalog.turn_allowed(r, role, cond.phase, cond.turn)]
+    if len(kept) == len(built.rules):
+        return built
+    dropped = sorted(r.name for r in built.rules if all(r is not k for k in kept))
+    return replace(built, rules=kept, notes=built.notes + [f"not in this turn: {', '.join(dropped)}"])
 
 
 class Engine:
@@ -119,17 +136,20 @@ class Engine:
         return catalog.weapons(self.build(side, side.selections), phase)
 
     @_locked
-    def options(self, attacker: Side, defender: Side, phase: str = "shooting") -> catalog.SituationOptions:
-        """Flags, optional rules, choices and stratagems that matter for this matchup (with the
-        rules the sides' supporting units lend, named "<rule> (<unit>)")."""
-        cond = Conditions(phase=phase)
+    def options(self, attacker: Side, defender: Side, phase: str = "shooting",
+                turn: str | None = None) -> catalog.SituationOptions:
+        """Flags, optional rules, choices, stratagems and resources that matter for this matchup
+        (with the rules the sides' supporting units lend, named "<rule> (<unit>)"); turn: whose
+        turn it is (Conditions.turn)."""
+        _check_turn(phase, turn)
+        cond = Conditions(phase=phase, turn=turn)
         att, dfn = self.build(attacker, attacker.selections), self.build(defender, defender.selections)
         att = replace(att, rules=att.rules + support.lent_to(self, attacker, cond, att).rules)
         dfn = replace(dfn, rules=dfn.rules + support.lent_to(self, defender, cond, dfn).rules)
         managed = self._faction_states(attacker.view) | self._faction_states(defender.view)
         pools = {"attacker": self.stratagems(attacker.view, attacker.detachments),
                  "defender": self.stratagems(defender.view, defender.detachments)}
-        return catalog.situation_options(att, dfn, phase, managed, pools)
+        return catalog.situation_options(att, dfn, phase, managed, pools, turn)
 
     def _faction_states(self, view: str) -> set[str]:
         if view not in self._states:
@@ -148,12 +168,33 @@ class Engine:
 
     @_locked
     def matchup(self, attacker: Side, defender: Side, cond: Conditions):
-        """The built units and the engine situation of a matchup, supporting units included."""
+        """The built units and the engine situation of a matchup, supporting units included. With
+        Conditions.turn, a stratagem its side cannot use in that turn is left out (with a note)."""
+        _check_turn(cond.phase, cond.turn)
         att = self.build(attacker, duels.own_selections(cond, attacker))
         dfn = self.build(defender, duels.own_selections(cond, defender))
+        if cond.turn:
+            att, dfn = _in_turn(att, "attacker", cond), _in_turn(dfn, "defender", cond)
         lent = {"attacker": support.lent_to(self, attacker, cond, att),
                 "defender": support.lent_to(self, defender, cond, dfn)}
         return att, dfn, duels.situation(cond, att, dfn, attacker, defender, lent)
+
+    @_locked
+    def sequence(self, defender: Side, attacks: list[sequences.Attack], trials: int = 4000,
+                 seed: int | None = 1, max_outcomes: int = 20) -> sequences.SequenceResult:
+        """Several attacks into one unit, in order, damage carrying over (sequence.py); a sequence
+        of one attack draws the same dice as duel() with the same seed."""
+        return sequences.run(self, defender, attacks, trials, seed, max_outcomes)
+
+    @_locked
+    def profile(self, side: Side, conditions: Conditions | None = None) -> profiles.UnitProfile:
+        """The unit's models and defensive rules (profile.py)."""
+        return profiles.profile(self, side, conditions)
+
+    @_locked
+    def charge(self, side: Side, distance: float, conditions: Conditions | None = None) -> float:
+        """The chance that the unit's charge roll reaches `distance` inches (profile.charge)."""
+        return profiles.charge(self, side, distance, conditions)
 
     @_locked
     def support_options(self, army: ArmyList, unit: int, role: str = "attacker",

@@ -11,16 +11,19 @@
 See docs/api.md."""
 from .allocation import Assignment, Plan, TargetOutcome
 from .build import ApiError, BuiltSide
-from .catalog import Choice, RuleInPlay, SituationOptions, WeaponChoice, select_type
+from .catalog import Choice, Resource, RuleInPlay, SituationOptions, WeaponChoice, select_type
 from .duel import DuelResult
 from .engine import Engine
 from .lists import ListReport, UnitReport
 from .matrix import Cell, Matrix
-from .specs import ArmyList, Conditions, Side, Support, UnitSpec, UnitSplit
+from .profile import BodyProfile, UnitProfile
+from .sequence import Attack, SequenceResult, StepResult
+from .specs import ArmyList, Conditions, Side, Support, UnitSpec, UnitSplit, UnitState
 from .split import SplitOption
 from .support import LentRule, SupportOption
 
 __all__ = ["Engine", "ArmyList", "UnitSpec", "Side", "Support", "Conditions", "DuelResult", "Matrix", "Cell", "Plan",
            "Assignment", "TargetOutcome", "SituationOptions", "Choice", "RuleInPlay", "WeaponChoice", "select_type",
            "ListReport", "UnitReport", "BuiltSide", "ApiError", "SupportOption", "LentRule", "UnitSplit",
-           "SplitOption"]
+           "SplitOption", "UnitState", "Attack", "StepResult", "SequenceResult", "Resource", "UnitProfile",
+           "BodyProfile"]

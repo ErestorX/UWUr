@@ -98,7 +98,8 @@ def _table(classify) -> np.ndarray:
 
 # --------------------------------------------------------------------------- target state
 class TargetState:
-    """The target unit in every trial: wounds lost per model (trials x models)."""
+    """The target unit in every trial: wounds lost per model (trials x models); models destroyed
+    before (ModelInstance.destroyed) stay out."""
 
     def __init__(self, unit: Unit, trials: int):
         self.unit = unit
@@ -112,9 +113,10 @@ class TargetState:
         self.pos = np.arange(len(self.models))
         self.lost = np.tile(np.array([m.wounds_lost for m in self.models], dtype=np.int64), (trials, 1))
         self.W = np.array([m.profile.W + m.bonus_wounds for m in self.models], dtype=np.int64)
+        self.gone = np.array([m.destroyed for m in self.models], dtype=bool)
 
     def alive(self) -> np.ndarray:
-        return self.lost < self.W
+        return (self.lost < self.W) & ~self.gone
 
     def toughness(self) -> np.ndarray:
         """19.02 per trial: highest T among living bodyguard models, else among the living."""

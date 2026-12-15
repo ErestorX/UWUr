@@ -24,6 +24,7 @@ class ModelInstance:
     core_abilities: list[CoreAbility] = field(default_factory=list)
     rules: list[Rule] = field(default_factory=list)  # bearer-only: enhancements, wargear
     wounds_lost: int = 0
+    destroyed: bool = False  # removed earlier in the battle (UnitState.lost)
     bonus_wounds: int = 0  # W modifiers from rules (e.g. Relic Shield +1 W), set by the engine
     # Modified characteristics outside any attack (Storm Shield +1 W, 'this model has +1 T'),
     # set by the engine (resolve.apply_static_characteristics); only changed ones are listed.
@@ -43,7 +44,7 @@ class ModelInstance:
 
     @property
     def wounds_left(self) -> int:
-        return self.profile.W + self.bonus_wounds - self.wounds_lost
+        return 0 if self.destroyed else self.profile.W + self.bonus_wounds - self.wounds_lost
 
     def weapon(self, name: str) -> Weapon:
         for w in self.weapons:
@@ -106,7 +107,9 @@ class Unit:
             out.add("at_or_below_half_strength")
         if below_half:
             out.add("below_half_strength")
-        if self.bodyguard is not None:
+        # 19: attached while the bodyguard and a leader/support model are both left
+        if self.bodyguard is not None and self.component_alive(self.bodyguard) and any(
+                m.component != self.bodyguard for m in self.alive):
             out.add("attached")
         if any(m.is_character for m in self.alive):
             out.add("has_character")

@@ -63,7 +63,8 @@ All are dataclasses with `to_dict()` / `from_dict()` (JSON, defaults omitted).
 | `ArmyList` | `view` (faction folder, e.g. `"space_marines/blood_angels"`), `detachments`, `units`, `name`, `selections` (army-wide rule choices), `points`, `warnings`, `force_disposition`, `support` (`Support`s lent to its units in every matchup) |
 | `Side` | one unit in its army context: `view`, `unit`, `detachments`, `stratagems` used, `selections` and `activated` (this side's own choices and optional rules, see below), `support` (units of its army lending it their rules), `extra_effects` (ad-hoc effects in the DSL). `army.side(i, selections=..., support=[j, k])` or `Side.of("orks", "Boyz", counts=...)` |
 | `Support` | a unit of the army not in the fight that lends it its rules: `unit`, `activated` / `selections` (its own optional rules and choices), `distance` (inches to the supported unit; `None` = within any aura range), `rules` (the rules it lends; `None` = all), `supports` (in `ArmyList.support`: the list's units it supports; `None` = all others) |
-| `Conditions` | `phase` (`"shooting"`/`"fight"`), `distance` (inches; `None` = in range, no half-range bonus), `flags`, `activated` (optional rules used), `selections`, `stats`, `allocation` (defender's model order: bodyguard groups, then characters, by model type or model name), `precision_target` (the CHARACTER model, or model type, [PRECISION] attacks go to first), `pool_order` (attack pools' resolution order, by pool `id`), `roll_mod_cap`, `fish_for_crits`, `use_lethal_hits` |
+| `UnitState` | what a unit has lost part-way through the battle (`Side.state`, `None` = the full unit): `lost` (the models removed, by name as `DuelResult.defender["instances"]` names them: `"Intercessor#3"`, `"Captain"`), `wounds` (model name -> wounds lost by a model still on the table, under its W). It applies in both roles: a defender keeps it (damage carries on), an attacker attacks with the models left, with their own state (Damaged X). What the rules derive from losses follows: below starting / half strength, a Leader whose bodyguard is gone is no longer attached (its "while leading a unit" rules stop, the bodyguard's rules are gone). An unknown model, or wounds at or over the model's W, is an `ApiError` |
+| `Conditions` | `phase` (`"shooting"`/`"fight"`), `distance` (inches; `None` = in range, no half-range bonus), `flags`, `activated` (optional rules used), `selections`, `stats`, `allocation` (defender's model order: bodyguard groups, then characters, by model type or model name), `precision_target` (the CHARACTER model, or model type, [PRECISION] attacks go to first), `pool_order` (attack pools' resolution order, by pool `id`), `roll_mod_cap`, `fish_for_crits`, `use_lethal_hits`, `turn` (whose turn it is: `"attacker"` = the attacking unit's player's, `"defender"`, `None` = the Shooting phase is the attacker's, the Fight phase either: a stratagem its side cannot use in that turn is left out of the duel with a note `"not in this turn: ..."`, and of `options`; the Shooting phase with `"defender"` is an `ApiError`) |
 
 Views are listed by `engine.factions()`.
 
@@ -102,7 +103,10 @@ them (Kommandos' Bomb Squig / Found 'Em!, the Cherub) and which starts embarked 
 | `enhancements(view, detachments, datasheet=None)` | with a datasheet, only those it is eligible for |
 | `rules(side)` | `RuleInPlay(rule, source)` for the unit: abilities, army rules, detachment rules, enhancements, stratagems |
 | `weapons(side, phase)` | `WeaponChoice(name, count, profiles, melee, default, close_quarters, hunter)`, all used by default. `hunter` maps each Hunter profile (04.01.03) to the keywords it can target (`{"Melta Rifle - Hunter": "MONSTER/VEHICLE"}`): not a choice to offer, the duel uses it against those targets and the other profile otherwise; `choices()` lists the profiles left to pick from. Each model (not MONSTER/VEHICLE) shoots its [CLOSE-QUARTERS] weapons or its other ranged weapons (24.07): with both types selected, the engine picks per model the type it has more of (other weapons on a tie); `select_type(choices, close_quarters)` selects one type for every model (the user picked a weapon of that type) |
-| `options(attacker, defender, phase)` | `SituationOptions`: `flags` (flag -> rules testing it), `optional` (side -> its optional rules), `choices` (side -> rule -> `Choice(kind, labels, side, picks)`), `stratagems` (side -> usable ones that change the attack); the rules the sides' supporting units lend are included, named `"<rule> (<unit>)"` |
+| `options(attacker, defender, phase, turn=None)` | `SituationOptions`: `flags` (flag -> rules testing it), `optional` (side -> its optional rules), `choices` (side -> rule -> `Choice(kind, labels, side, picks, scope, window)`), `stratagems` (side -> usable ones that change the attack, in that turn: `Conditions.turn`), `resources` (side -> `Resource`s, below); the rules the sides' supporting units lend are included, named `"<rule> (<unit>)"`. `Choice.scope`: `"army"` (an army or detachment rule's option: one choice for the whole army, such as Combat Doctrines) or `"unit"`; `Choice.window`: how long the choice holds, read from the rule text (`"phase"`, `"turn"`, `"battle_round"`, `"battle"`, `None` where it does not say) |
+| `Resource` | what a side can spend: `key` (`"strat:<name>"`, `"rule:<name>"`), `name`, `kind` (`"stratagem"` / `"optional"`), `cp` (0 for rules), `limit` (`"phase"` / `"turn"` / `"battle_round"` / `"battle"`, `None` = none), `scope` (`"army"`: one use per limit for the whole army; `"unit"`: each unit its own), `phases`, `turn` (`"your"` / `"opponent"` / `"either"`), `usage` (the rule's text when it says more than limit and scope, "twice per battle"). Stratagems: once per phase across the army (core rules) unless their own usage says more; optional rules with a usage limit (`Rule.usage`, "once per battle, per unit"); optional rules without one are not resources |
+| `profile(side, conditions=None)` | `UnitProfile`: `name`, `points`, `models`, `wounds`, `keywords`, `bodies` (`BodyProfile` per model type, bodyguard first then characters: `type`, `count`, `character`, `M`, `T`, `Sv`, `InSv`, `W`, `OC`, as its own rules make them), `defences` (kind -> the rules giving it: `feel_no_pain`, `invulnerable`, `save`, `save_modifier`, `save_reroll`, `hit_modifier`, `skill_modifier`, `wound_modifier`, `ap_reduction`, `damage_reduction`, `toughness`, `wounds`, `cover`), `best` (the strongest value per kind, `None` without a number). Read against a plain attack: in the conditions' phase with what applies in them (cover, its stratagems), else in the Shooting and Fight phases with no situation. A save a rule gives that the model already beats (a 6+ invulnerable aura on a 4++ model) is left out |
+| `charge(side, distance, conditions=None)` | the chance that the unit's charge roll (2D6) reaches `distance` inches, with the charge modifiers and re-rolls of its rules (`charge+1`, `reroll charge`) and a Command Re-Roll in `side.stratagems` |
 | `support_options(army, unit, role, phase)` | the list's other units whose rules can change this unit's attacks (`role="attacker"`) or the attacks against it (`"defender"`): `SupportOption(unit, name, rules)`, each rule a `LentRule(name, scope, range, optional, choices, flags)` |
 
 `options` is what a matchup screen offers: put toggled flags in `Conditions.flags`, and each side's
@@ -206,6 +210,22 @@ the same, which models are left is not.
   units=None, target_units=None, trials=2000)` -> `Plan`. Greedy: each step assigns the attacker
   and target worth the most given what the target has left after earlier assignments; then the
   plan is simulated in order, damage carrying over. Whole units are assigned (no weapon split).
+- `sequence(defender, attacks, trials=4000, seed=1, max_outcomes=20)` -> `SequenceResult`: several
+  attacks into one unit, in order, in every trial (damage spills over models, the toughness of what
+  is left changes on the way, nothing resolves once the unit is destroyed), from `defender.state`.
+  `Attack(side, conditions, weapons=None, defense=None)`: the attacking unit and its situation,
+  its weapons (`None`: as `duel()` picks them) and the defender's stratagems / optional rules /
+  choices for this attack (`defense`, a `Side` whose unit and state are ignored; `None`: the
+  defender's own); an "until the end of the phase" stratagem goes in every attack of that phase.
+  `SequenceResult`: `defender` (as `DuelResult.defender`, at the start), `steps` (`StepResult`:
+  `attacker`, `weapons`, `p_destroyed` by the end of this attack, this attack's own `mean_wounds` /
+  `mean_kills`, `wounds_dist` / `kills_dist` of the unit's losses since the start after this
+  attack, `notes`), `p_destroyed`, `outcomes` (the unit's end states as `(UnitState, probability)`,
+  most likely first; the destroyed unit is one entry) and `other` (the probability of the end
+  states past `max_outcomes`). The dice are drawn as `duel()` draws them: one attack gives the
+  duel's distributions with the same seed. `trials=0`: expected values per step, each capped by
+  what is left, no distributions or outcomes (`p_destroyed` `None`). Rules testing the defender's
+  losses see its state at the start of each attack.
 - `validate(army)` -> `ListReport`: `points`, `units` (each unit's points and notes), `warnings`
   (detachments, Detachment Points, datasheets and enhancements allowed, declared points). Stepped
   costs ("1st-2nd units" / "3rd+ units") are charged to the list's later copies of the datasheet,
@@ -219,6 +239,6 @@ resolving an `engine.matchup(...)` itself must hold too).
 
 ## What is not modelled
 
-Movement, Battle-shock, objectives, CP, and resources such as Pain tokens, Yield Points or Battle
+Movement, Battle-shock, objectives, CP budgets (`Resource` says what each stratagem costs; spending is the app's), and resources such as Pain tokens, Yield Points or Battle
 Focus tokens (rules that spend them are options or flags). Each rule's `fidelity` says how well its
 attack effects are encoded (`full`, `partial`, `none`); see docs/encoding.md.
