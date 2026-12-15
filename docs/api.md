@@ -101,7 +101,7 @@ them (Kommandos' Bomb Squig / Found 'Em!, the Cherub) and which starts embarked 
 | `stratagems(view, detachments)` | the detachments' stratagems + core stratagems |
 | `enhancements(view, detachments, datasheet=None)` | with a datasheet, only those it is eligible for |
 | `rules(side)` | `RuleInPlay(rule, source)` for the unit: abilities, army rules, detachment rules, enhancements, stratagems |
-| `weapons(side, phase)` | `WeaponChoice(name, count, profiles, melee, default, close_quarters)`, all used by default. Each model (not MONSTER/VEHICLE) shoots its [CLOSE-QUARTERS] weapons or its other ranged weapons (24.07): with both types selected, the engine picks per model the type it has more of (other weapons on a tie); `select_type(choices, close_quarters)` selects one type for every model (the user picked a weapon of that type) |
+| `weapons(side, phase)` | `WeaponChoice(name, count, profiles, melee, default, close_quarters, hunter)`, all used by default. `hunter` maps each Hunter profile (04.01.03) to the keywords it can target (`{"Melta Rifle - Hunter": "MONSTER/VEHICLE"}`): not a choice to offer, the duel uses it against those targets and the other profile otherwise; `choices()` lists the profiles left to pick from. Each model (not MONSTER/VEHICLE) shoots its [CLOSE-QUARTERS] weapons or its other ranged weapons (24.07): with both types selected, the engine picks per model the type it has more of (other weapons on a tie); `select_type(choices, close_quarters)` selects one type for every model (the user picked a weapon of that type) |
 | `options(attacker, defender, phase)` | `SituationOptions`: `flags` (flag -> rules testing it), `optional` (side -> its optional rules), `choices` (side -> rule -> `Choice(kind, labels, side, picks)`), `stratagems` (side -> usable ones that change the attack); the rules the sides' supporting units lend are included, named `"<rule> (<unit>)"` |
 | `support_options(army, unit, role, phase)` | the list's other units whose rules can change this unit's attacks (`role="attacker"`) or the attacks against it (`"defender"`): `SupportOption(unit, name, rules)`, each rule a `LentRule(name, scope, range, optional, choices, flags)` |
 
@@ -194,7 +194,9 @@ the same, which models are left is not.
   reorder with `Conditions.allocation` (`defender["models"]` is their number). Only the
   simulation depends on these orders: damage carries over from one pool to the next. `weapons=None` fires every
   weapon of the phase, choosing for each multi-profile weapon (frag / krak) the profile with the
-  best expected damage against this target.
+  best expected damage against this target; a Hunter profile only against the keywords it names.
+  Named weapons: a weapon whose only other profile is its base one ("Melta Rifle") uses its Hunter
+  profile against those targets; a Hunter profile named against another unit is an `ApiError`.
 - `matrix(a, b, phases=("shooting", "fight"), conditions=None, trials=0)` -> `Matrix` of `Cell`s
   (`direction` `"ab"`/`"ba"`, `attacker`, `defender` unit indices, `phase`, `damage`,
   `wounds_fraction`, `kills`, `points_removed`, `efficiency` = points removed per 100 points of

@@ -21,7 +21,7 @@ Only rules that matter for computing attack outcomes are covered in depth.
 
 - Some datasheets print **Sv 7+** with an InSv (Bloodletters 7+/5++): no usable armour save.
 - A weapon can have several **profiles** (Bolt Rifle *Focused Fire* / *Saturation*); one is chosen per
-  model in Select Weapons. **Hunter profiles** can only target units with given keywords (04.01.03).
+  model in Select Weapons. **Hunter profiles** can only target units with given keywords (04.01.03): `WeaponProfile.hunter` ("MONSTER/VEHICLE"), an attack the target's keywords exclude cannot be made (`cannot_target`).
 - "+1 A to ranged attacks" raises the weapon's A characteristic, not each attack die (FAQ).
 
 ### Order of modifiers (confirmed, Q3)

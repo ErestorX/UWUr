@@ -94,6 +94,22 @@ class Api(unittest.TestCase):
         self.assertIn("Ballistus Missile Launcher:Krak",
                       self.engine.duel(dread, Side.of("orks", "Battlewagon")).weapons)
 
+    def test_hunter_profiles(self):
+        # 04.01.03: the Hunter profile only against its keywords, used there without being picked
+        erad = Side.of(SM, "Eradicator Squad with Melta Rifles")
+        rhino = Side.of(SM, "Rhino")
+        rifle = next(w for w in self.engine.weapons(erad) if w.name == "Melta Rifle")
+        self.assertEqual((rifle.hunter, rifle.choices()), ({"Melta Rifle - Hunter": "MONSTER/VEHICLE"}, ["Melta Rifle"]))
+        self.assertIn("Melta Rifle", self.engine.duel(erad, self.boyz).weapons)
+        self.assertIn("Melta Rifle:Hunter", self.engine.duel(erad, rhino).weapons)
+        self.assertEqual(self.engine.duel(erad, rhino, weapons=["Melta Rifle"]).weapons, ["Melta Rifle:Hunter"])
+        self.assertEqual(self.engine.duel(erad, self.boyz, weapons=["Melta Rifle"]).weapons, ["Melta Rifle"])
+        with self.assertRaises(ApiError):
+            self.engine.duel(erad, self.boyz, weapons=["Melta Rifle:Hunter"])
+        for target, profile in ((rhino, (12, 2)), (self.boyz, (10, 3))):
+            pool = self.engine.duel(erad, target, weapons=["Melta Rifle"]).pools[0]
+            self.assertEqual((pool["S"], pool["skill"]), profile)
+
     def test_attacks_beyond_their_range_are_not_made(self):
         rifles = self.marines().side(0)
         near = self.engine.duel(rifles, self.boyz, Conditions(distance=24), weapons=["Bolt Rifle:Focused Fire"])

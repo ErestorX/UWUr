@@ -68,20 +68,27 @@ class WeaponChoice:
     close_quarters: a [CLOSE-QUARTERS] weapon. Each model (excluding MONSTER/VEHICLE models) shoots
     either its [CLOSE-QUARTERS] weapons or its other ranged weapons (24.07): with both types
     selected, the engine picks per model the type it has more of (other weapons on a tie);
-    selecting only one type's weapons makes every model use that type (select_type)."""
+    selecting only one type's weapons makes every model use that type (select_type).
+    hunter: Hunter profiles (04.01.03) -> the keywords they can target ("MONSTER/VEHICLE"). Not a
+    choice to offer: the duel uses the Hunter profile against those targets, the other otherwise
+    (choices() lists the profiles left to choose)."""
     name: str
     count: int
     profiles: list[str]
     melee: bool
     default: str | None
     close_quarters: bool = False
+    hunter: dict[str, str] = field(default_factory=dict)
 
     def arg(self, profile: str | None = None) -> str:
         """Matchup weapon argument ("Weapon" or "Weapon:Profile")."""
         profile = profile or self.default or self.profiles[0]
-        if len(self.profiles) == 1:
-            return self.name
-        return f"{self.name}:{profile_suffix(self.name, profile)}"
+        suffix = profile_suffix(self.name, profile)
+        return f"{self.name}:{suffix}" if len(self.profiles) > 1 and suffix else self.name
+
+    def choices(self) -> list[str]:
+        """The profiles a player picks between: the ones that are not Hunter profiles."""
+        return [p for p in self.profiles if p not in self.hunter]
 
 
 def profile_suffix(weapon: str, profile: str) -> str:
@@ -289,7 +296,8 @@ def weapons(built: BuiltSide, phase: str) -> list[WeaponChoice]:
                 found[w.name].count += 1
                 continue
             cq = not melee and any(isinstance(a, ab.CloseQuarters) for p in profiles for a in p.abilities)
-            found[w.name] = WeaponChoice(w.name, 1, [p.name for p in profiles], melee, profiles[0].name, cq)
+            found[w.name] = WeaponChoice(w.name, 1, [p.name for p in profiles], melee, profiles[0].name, cq,
+                                         {p.name: p.hunter for p in profiles if p.hunter})
     return list(found.values())
 
 

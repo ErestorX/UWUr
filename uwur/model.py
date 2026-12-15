@@ -42,15 +42,26 @@ class WeaponProfile:
     AP: int
     D: Dice
     abilities: list[WeaponAbility] = field(default_factory=list)
-    hunter: str | None = None  # Hunter profile: only targets units with these keywords (04.01.03)
+    hunter: str | None = None  # Hunter profile: only targets units with these keywords (04.01.03), "MONSTER/VEHICLE"
     chapters: list[str] | None = None  # only available to these sub-factions (None = all)
 
     @property
     def is_melee(self) -> bool:
         return self.range is None
 
+    def hunts(self, keywords) -> bool:
+        """Can target a unit with these keywords: always, unless a Hunter profile whose keywords
+        it has none of."""
+        return hunts(self.hunter, keywords)
+
     def has(self, ability_type: type) -> bool:
         return any(isinstance(a, ability_type) for a in self.abilities)
+
+
+def hunts(hunter: str | None, keywords) -> bool:
+    """A profile with these Hunter keywords ("MONSTER/VEHICLE", None: not a Hunter profile) can
+    target a unit with these keywords."""
+    return not hunter or any(k.strip() in keywords for k in re.split(r"[/,]", hunter))
 
 
 @register

@@ -741,6 +741,8 @@ def resolve_attack(attacker: Unit, model: ModelInstance, weapon: WeaponProfile, 
                     penalty("Engaged MONSTER/VEHICLE target")
                 elif "engaged_target" not in tweaks:
                     cannot_target = "an engaged unit cannot be shot unless it is a MONSTER/VEHICLE"
+    if not cannot_target and not weapon.hunts(target.keywords):  # 04.01.03
+        cannot_target = f"Hunter profile: {weapon.hunter} units only"
     if (psychic or ignore & {"hit", "all"}) and any(v < 0 for v in hit_vals):
         hit_vals = [v for v in hit_vals if v > 0]
         applied.append("(negative hit modifiers ignored)")

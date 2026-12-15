@@ -5,8 +5,9 @@ from ..army import Unit, model_type
 from ..engine import Matchup, RulesConfig, Situation
 from ..engine.analytic import expected as pool_expected
 from ..engine.simulate import allocation_groups, precision_pick
-from .build import BuiltSide
-from .catalog import WeaponChoice, weapons as unit_weapons
+from ..model import hunts
+from .build import ApiError, BuiltSide
+from .catalog import WeaponChoice, profile_suffix, weapons as unit_weapons
 from .specs import Conditions, Side
 from .support import Lent
 
@@ -149,17 +150,20 @@ def instances(unit: Unit, sit: Situation, pools=()) -> list[dict]:
 
 def best_weapons(att: BuiltSide, dfn: BuiltSide, sit: Situation) -> list[str]:
     """Default weapons for the phase; a weapon with several profiles (frag / krak) uses the one
-    with the best expected damage against this target."""
+    with the best expected damage against this target, a Hunter profile only against the units
+    it can target (04.01.03)."""
     out = []
     choices: list[WeaponChoice] = unit_weapons(att, sit.phase)
+    keywords = dfn.unit.keywords
     for w in choices:
         if w.default is None:
             continue
-        if len(w.profiles) == 1:
-            out.append(w.arg())
+        profiles = [p for p in w.profiles if hunts(w.hunter.get(p), keywords)]
+        if len(profiles) == 1:
+            out.append(w.arg(profiles[0]))
             continue
-        best, best_dmg = w.arg(), -1.0
-        for p in w.profiles:
+        best, best_dmg = w.arg(profiles[0]), -1.0
+        for p in profiles:
             e = Matchup(att.unit, dfn.unit, [w.arg(p)], sit).expected()
             dmg = e.total if e else 0.0
             if dmg > best_dmg:
@@ -168,11 +172,36 @@ def best_weapons(att: BuiltSide, dfn: BuiltSide, sit: Situation) -> list[str]:
     return out
 
 
+def hunting(choices: list[WeaponChoice], weapons: list[str], keywords) -> list[str]:
+    """Selected weapons with their Hunter profiles applied (04.01.03): a weapon whose only other
+    choice is its base profile ("Melta Rifle", "Melta Rifle:Melta Rifle") uses its Hunter profile
+    against the units that profile can target; a Hunter profile selected against another unit is
+    an ApiError."""
+    by_name = {w.name: w for w in choices}
+    out = []
+    for sel in weapons:
+        name, _, suffix = sel.partition(":")
+        w = by_name.get(name)
+        if not w or not w.hunter:
+            out.append(sel)
+            continue
+        profile = next((p for p in w.profiles if suffix and suffix in (p, profile_suffix(name, p))), None)
+        if profile in w.hunter:
+            if not hunts(w.hunter[profile], keywords):
+                raise ApiError(f"{profile}: a Hunter profile, it can only target {w.hunter[profile]} units")
+        elif len(w.choices()) == 1:
+            sel = next((w.arg(p) for p, kw in w.hunter.items() if hunts(kw, keywords)), sel)
+        out.append(sel)
+    return out
+
+
 def run(att: BuiltSide, dfn: BuiltSide, sit: Situation, weapons: list[str] | None = None,
         trials: int = 0, seed: int | None = 1) -> DuelResult:
     """Resolve a built matchup (Engine.matchup): weapons None = best_weapons."""
     if weapons is None:
         weapons = best_weapons(att, dfn, sit)
+    else:
+        weapons = hunting(unit_weapons(att, sit.phase), weapons, dfn.unit.keywords)
     m = Matchup(att.unit, dfn.unit, weapons, sit)
     pools = m.pools()
     models = len(dfn.unit.alive)
