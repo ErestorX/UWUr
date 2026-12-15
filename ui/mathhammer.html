@@ -1,0 +1,1046 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UWUr Mathhammer</title>
+<style>
+:root {
+  --bg: #f6f6f4; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dedcd6;
+  --accent: #8a1c1c; --accent-ink: #ffffff; --chip: #efede8; --hl: #fff4d6; --bar: #b85c5c;
+  --att: #8a1c1c; --def: #1c4f8a;
+  --full: #2e7d32; --partial: #b26a00; --none: #7a7a7a; --todo: #b00020;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161618; --panel: #1f1f22; --ink: #ececec; --muted: #9a9aa0; --line: #34343a;
+    --accent: #d05050; --accent-ink: #ffffff; --chip: #2a2a2e; --hl: #3a3220; --bar: #c46a6a;
+    --att: #e06a6a; --def: #6a9ee0;
+    --full: #66bb6a; --partial: #ffb74d; --none: #9e9e9e; --todo: #ef5350;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+header { display: flex; gap: 14px; align-items: center; padding: 9px 16px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 3; }
+header h1 { font-size: 16px; margin: 0; }
+header a { color: var(--muted); }
+#status { margin-left: auto; color: var(--muted); font-size: 12px; }
+header { flex-wrap: wrap; }
+.listform { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.listform input { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); width: 260px; max-width: 42vw; }
+.listform button, .srcseg button { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--chip); color: var(--ink); cursor: pointer; }
+.srcseg { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.srcseg button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.member { border-left: 3px solid var(--line); padding: 2px 0 2px 8px; margin: 6px 0; }
+.member .role { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+#status.err { color: var(--todo); }
+.cols { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(420px, 1.5fr) minmax(280px, 1fr); gap: 14px; padding: 14px; align-items: start; }
+@media (max-width: 1150px) { .cols { grid-template-columns: 1fr 1fr; } #mid { grid-column: 1 / -1; order: 3; } }
+@media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.side h2 { margin: 0 0 8px; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; }
+#attacker { border-top: 4px solid var(--att); } #attacker h2 { color: var(--att); }
+#defender { border-top: 4px solid var(--def); } #defender h2 { color: var(--def); }
+h3 { margin: 12px 0 5px; font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
+select, input[type=search], input[type=number] { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); max-width: 100%; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+.row label { display: inline-flex; gap: 4px; align-items: center; }
+.grow { flex: 1; min-width: 0; }
+select.grow { width: 100%; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 11px; color: var(--muted); font-weight: 600; }
+td.c, th.c { text-align: center; }
+.scroll { overflow-x: auto; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { background: var(--chip); border-radius: 999px; padding: 1px 8px; font-size: 11px; white-space: nowrap; }
+.mv { display: inline-flex; flex-direction: column; gap: 1px; }
+.mv button, button.star { font: inherit; font-size: 10px; line-height: 1; padding: 1px 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--chip); color: var(--ink); cursor: pointer; }
+.mv button:disabled { opacity: .3; cursor: default; }
+button.star { font-size: 13px; padding: 1px 5px; }
+button.star.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.alloc { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; }
+.wab { font-size: 10px; color: var(--accent); font-weight: 600; text-transform: uppercase; margin-right: 5px; white-space: nowrap; }
+.sub { color: var(--muted); font-size: 12px; }
+.dets { display: flex; flex-wrap: wrap; gap: 5px; }
+.det { border: 1px solid var(--line); border-radius: 7px; padding: 3px 7px; cursor: pointer; user-select: none; font-size: 12px; }
+.det.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.det.off { opacity: .4; cursor: not-allowed; }
+.det b { margin-left: 4px; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 10px; }
+.checks label { display: flex; gap: 5px; align-items: baseline; cursor: pointer; }
+.checks label .src { color: var(--muted); font-size: 11px; }
+.fid { font-size: 10px; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+.fid.full { color: var(--full); } .fid.partial { color: var(--partial); } .fid.none { color: var(--none); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; border: 0; padding: 4px 12px; background: transparent; color: var(--ink); cursor: pointer; }
+.seg button.on { background: var(--accent); color: var(--accent-ink); }
+.big { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 10px; }
+@media (max-width: 520px) { .big { grid-template-columns: repeat(2, 1fr); } }
+.stat { background: var(--chip); border-radius: 8px; padding: 8px 10px; }
+.stat .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat .l { font-size: 11px; color: var(--muted); }
+.funnel { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-variant-numeric: tabular-nums; }
+.funnel span.arrow { color: var(--muted); }
+.bars { display: grid; grid-template-columns: auto 1fr auto auto; gap: 2px 8px; align-items: center; font-variant-numeric: tabular-nums; font-size: 12px; }
+.bar { height: 11px; background: var(--bar); border-radius: 3px; min-width: 1px; }
+.warn { background: var(--hl); border-radius: 6px; padding: 5px 8px; margin: 6px 0; font-size: 12px; }
+details summary { cursor: pointer; }
+.weapon-line { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; flex-wrap: wrap; }
+.weapon-line select { font-size: 12px; padding: 1px 4px; }
+.muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>UWUr Mathhammer</h1>
+  <a href="index.html">datasheet browser</a>
+  <form id="listform" class="listform">
+    <input type="text" id="listA" placeholder="NewRecruit list A (link or key)">
+    <input type="text" id="listB" placeholder="NewRecruit list B (link or key)">
+    <button type="submit">Load lists</button>
+    <button type="button" id="swap" title="Swap attacker and defender">⇄ Swap</button>
+  </form>
+  <span id="status">Ready.</span>
+</header>
+<div class="cols">
+  <section class="panel side" id="attacker"></section>
+  <section class="panel" id="mid"></section>
+  <section class="panel side" id="defender"></section>
+</div>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+"use strict";
+// ======================================================================= state
+const STORE_KEY = "uwur.mathhammer.v1";
+let pendingSources = null;  // saved list sources, re-applied once the lists are loaded
+const sides = {attacker: null, defender: null};
+// activated / selections are per side: each side's choices apply to the rules it owns, so both can
+// pick differently in the same rule (Voice of Command: Take Aim vs Take Cover)
+const fight = {phase: "shooting", distance: 12, flags: new Set(),
+  activated: {attacker: new Set(), defender: new Set()}, selections: {attacker: {}, defender: {}},
+  // resolution order of the attack pools (pool ids), the defender's allocation order (model types)
+  // and the CHARACTER model type [PRECISION] attacks go to
+  poolOrder: [], allocation: [], precisionTarget: null,
+  trials: 20000, fish: false, lethal: true, showAllStrats: false, result: null};
+
+// NewRecruit lists loaded through the server (/api/newrecruit)
+const lists = {urls: ["", ""], data: [null, null]};
+const rosterOf = (s) => (s.source === "list" ? lists.data[s.list] : null);
+const groupOf = (s) => rosterOf(s)?.groups?.find((g) => g.uid === s.group) || null;
+
+// A side = a bodyguard datasheet plus attached leader/support datasheets, each with counts,
+// optional explicit wargear (from a list) and enhancement.
+function members(s) {
+  if (s.source === "list") {
+    const g = groupOf(s);
+    if (!g) return [];
+    return g.members.map((m) => ({ds: s.data.datasheets.find((d) => d.name === m.datasheet), counts: m.counts,
+      wargear: m.wargear, enhancement: m.enhancement, role: m.role})).filter((m) => m.ds);
+  }
+  const linked = linkedOf(s);  // e.g. Sir Hekhtur picked instead of Canis Rex
+  if (linked) return [{ds: linked, counts: null, wargear: null, enhancement: null, role: null}];
+  const ds = sheetOf(s);
+  if (!ds) return [];
+  const out = [{ds, counts: s.counts, wargear: gearWargear(s, ds, s.counts), enhancement: null, role: null}];
+  const lds = leaderOf(s);
+  if (lds) out.push({ds: lds, counts: null, wargear: gearWargear(s, lds, null), enhancement: null, role: "leader"});
+  return out;
+}
+
+// Optional wargear items with rules (Storm Shield, Relic Shield, crests...): wargear abilities
+// not in any default loadout. s.gear["<datasheet>|<item>"] = number of models carrying it; they
+// are given to the first models in composition order, on top of their default wargear.
+function optionalGear(s, ds) {
+  const defaults = new Set(ds.composition.flatMap((c) => c.wargear || []));
+  return vfilter(s, ds.wargear_abilities).filter((r) => !defaults.has(r.name));
+}
+
+// Datasheet.keyword_choices (Soul Grinder's Daemonic Allegiance): the chosen keyword,
+// s.gear["<datasheet>|@keyword"], default the first; its wargear goes to every model.
+function keywordChoice(s, ds) {
+  const keys = Object.keys(ds.keyword_choices || {});
+  return keys.length ? (keys.includes(s.gear?.[`${ds.name}|@keyword`]) ? s.gear[`${ds.name}|@keyword`] : keys[0]) : null;
+}
+
+function gearWargear(s, ds, counts) {
+  const kw = keywordChoice(s, ds);
+  const items = optionalGear(s, ds).map((r) => [r.name, s.gear?.[`${ds.name}|${r.name}`] || 0]).filter(([, n]) => n > 0);
+  if (kw) items.push(...ds.keyword_choices[kw].map((w) => [w, Infinity]));
+  if (!items.length) return null;
+  const out = {};
+  let idx = 0;
+  for (const line of ds.composition) {
+    const n = counts?.[line.model] ?? line.min;
+    for (let i = 0; i < n; i++, idx++) {
+      out[`${line.model}#${i}`] = [...(line.wargear || []), ...items.filter(([, c]) => idx < c).map(([name]) => name)];
+    }
+  }
+  return out;
+}
+
+// Allowed counts per composition line (Datasheet.count_bounds): split lines (Horrors' Split) hold
+// at most split_per x destroyed source models, and their source line can drop to 0.
+function countBounds(ds, counts) {
+  const sources = new Set(ds.composition.map((c) => c.split_from).filter(Boolean));
+  const destroyed = {}, out = {};
+  for (const c of ds.composition) {
+    const made = c.split_from ? (c.split_per ?? 1) * (destroyed[c.split_from] || 0) : c.max;
+    const lo = c.split_from || sources.has(c.model) ? 0 : c.min, hi = c.split_from ? Math.min(c.max, made) : c.max;
+    out[c.model] = [lo, hi];
+    destroyed[c.model] = Math.max(0, made - Math.max(lo, Math.min(hi, counts?.[c.model] ?? c.min)));
+  }
+  return out;
+}
+
+function clampCounts(ds, counts) {
+  const b = countBounds(ds, counts);
+  for (const c of ds.composition) counts[c.model] = Math.max(b[c.model][0], Math.min(b[c.model][1], counts[c.model] ?? c.min));
+}
+
+function modelTotal(ds, counts) {
+  return ds.composition.reduce((a, c) => a + (counts?.[c.model] ?? c.min), 0);
+}
+
+function gearBlock(s) {
+  const rows = [];
+  for (const m of members(s)) {
+    const max = modelTotal(m.ds, m.counts);
+    const kw = s.source === "list" ? null : keywordChoice(s, m.ds);
+    if (kw) {
+      const rule = m.ds.abilities.find((r) => /select one of the (following )?keywords/.test(r.text));
+      const opts = Object.entries(m.ds.keyword_choices).map(([k, g]) =>
+        `<option value="${esc(k)}" ${k === kw ? "selected" : ""}>${esc(k)}${g.length ? ` (${esc(g.join(", "))})` : ""}</option>`).join("");
+      rows.push(`<div class="row" title="${esc(rule?.text || "")}"><label class="grow">${esc(rule?.name || "Keyword")}</label>` +
+        `<select data-act="gearkw" data-key="${esc(m.ds.name + "|@keyword")}">${opts}</select></div>`);
+    }
+    for (const r of optionalGear(s, m.ds)) {
+      const key = `${m.ds.name}|${r.name}`;
+      const n = Math.min(s.gear[key] || 0, max);
+      const input = max > 1
+        ? `<input type="number" min="0" max="${max}" value="${n}" data-act="gear" data-key="${esc(key)}" style="width:52px"> <span class="muted">/ ${max}</span>`
+        : `<input type="checkbox" data-act="gear" data-key="${esc(key)}" ${n ? "checked" : ""}>`;
+      rows.push(`<div class="row" title="${esc(r.text)}"><label class="grow">${esc(r.name)}${m.role ? ` <span class="sub">${esc(m.ds.name)}</span>` : ""}</label>${input}</div>`);
+    }
+  }
+  return rows.length ? `<h3>Equipment</h3>${rows.join("")}` : "";
+}
+
+function setList(s, idx, groupUid) {
+  const r = lists.data[idx];
+  if (!r || r.error) return;
+  s.source = "list"; s.list = idx;
+  s.view = r.view; s.faction = factionOfView(r.view); s.data = viewData(r.view);
+  s.dets = r.detachments.filter((n) => s.data.detachments.some((d) => d.name === n));
+  s.strats = new Set(); s.weapons = {}; s.enhancement = null;
+  s.group = r.groups.some((g) => g.uid === groupUid) ? groupUid : r.groups[0]?.uid;
+}
+
+function setDatabase(s) {
+  s.source = "db";
+  setView(s, s.view);
+}
+
+function firstView(factionKey) { return factions[factionKey].views[0].key; }
+function factionOfView(view) { const m = folders[view].manifest; return m.family || view; }
+
+function newSide(key, view, sheet) {
+  const s = {key, view, faction: factionOfView(view), data: viewData(view), sheet: null, counts: {},
+    leader: null, dets: [], enhancement: null, strats: new Set(), weapons: {}, gear: {}, linkedModel: null, source: "db", list: null, group: null};
+  setSheet(s, sheet);
+  return s;
+}
+
+function setView(s, view) {
+  s.view = view; s.faction = factionOfView(view); s.data = viewData(view);
+  s.dets = []; s.enhancement = null; s.strats = new Set();
+  setSheet(s, s.data.datasheets.some((d) => d.name === s.sheet) ? s.sheet : s.data.datasheets[0]?.name);
+}
+
+function setSheet(s, name) {
+  s.sheet = name || null; s.counts = {}; s.leader = null; s.weapons = {}; s.gear = {}; s.linkedModel = null;
+  const ds = sheetOf(s);
+  if (ds) for (const c of ds.composition) s.counts[c.model] = c.min;
+}
+
+const sheetOf = (s) => s.data.datasheets.find((d) => d.name === s.sheet) || null;
+// Datasheet.linked: a model of the unit targeted separately (Canis Rex's pilot Sir Hekhtur)
+const linkedOf = (s) => (s.linkedModel && (sheetOf(s)?.linked || []).includes(s.linkedModel)
+  ? s.data.datasheets.find((d) => d.name === s.linkedModel) || null : null);
+const leaderOf = (s) => (s.leader ? s.data.datasheets.find((d) => d.name === s.leader) : null);
+const vfilter = (s, items) => (items || []).filter((x) => available(x, s.data.chapter));
+
+function save() {
+  try {
+    const out = {fight: {phase: fight.phase, distance: fight.distance, trials: fight.trials, fish: fight.fish, lethal: fight.lethal,
+      flags: [...fight.flags], activated: {attacker: [...fight.activated.attacker], defender: [...fight.activated.defender]},
+      selections: fight.selections, poolOrder: fight.poolOrder, allocation: fight.allocation,
+      precisionTarget: fight.precisionTarget}};
+    for (const k of ["attacker", "defender"]) {
+      const s = sides[k];
+      out[k] = {view: s.view, sheet: s.sheet, counts: s.counts, leader: s.leader, dets: s.dets, enhancement: s.enhancement,
+        weapons: s.weapons, gear: s.gear, linkedModel: s.linkedModel, strats: [...s.strats], source: s.source, list: s.list, group: s.group};
+    }
+    out.lists = lists.urls;
+    const text = JSON.stringify(out);
+    history.replaceState(null, "", "#s=" + encodeURIComponent(text));
+    localStorage.setItem(STORE_KEY, text);
+  } catch (e) { /* storage unavailable: state lives in the URL only */ }
+}
+
+function restore() {
+  let saved = null;
+  try {
+    saved = location.hash.startsWith("#s=") ? JSON.parse(decodeURIComponent(location.hash.slice(3)))
+                                             : JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+  } catch (e) { saved = null; }
+  const def = {attacker: ["space_marines/_space_marines", "Intercessor Squad"], defender: ["orks", "Boyz"]};
+  for (const k of ["attacker", "defender"]) {
+    const v = saved?.[k]?.view && folders[saved[k].view] ? saved[k].view : def[k][0];
+    const s = newSide(k, v, saved?.[k]?.sheet || def[k][1]);
+    if (saved?.[k] && s.sheet === saved[k].sheet) {
+      for (const c of sheetOf(s)?.composition || []) {
+        const n = Number(saved[k].counts?.[c.model]);
+        if (Number.isFinite(n)) s.counts[c.model] = n;
+      }
+      if (sheetOf(s)) clampCounts(sheetOf(s), s.counts);
+      s.leader = s.data.datasheets.some((d) => d.name === saved[k].leader) ? saved[k].leader : null;
+      s.dets = (saved[k].dets || []).filter((n) => s.data.detachments.some((d) => d.name === n));
+      s.enhancement = saved[k].enhancement || null;
+      s.weapons = saved[k].weapons || {};
+      s.gear = saved[k].gear || {};
+      s.linkedModel = saved[k].linkedModel || null;
+      s.strats = new Set(saved[k].strats || []);
+    }
+    sides[k] = s;
+  }
+  pendingSources = saved;
+  if (saved?.lists) lists.urls = saved.lists;
+  const q = new URLSearchParams(location.search).get("lists");
+  if (q) { lists.urls = q.split(",").map((x) => x.trim()).slice(0, 2); pendingSources = null; }
+  while (lists.urls.length < 2) lists.urls.push("");
+  if (saved?.fight) {
+    const f = saved.fight;
+    // older saves kept one shared list / dict: give it to both sides
+    const perSide = (v, empty) => (v && !Array.isArray(v) && ("attacker" in v || "defender" in v) ? v
+                                   : {attacker: v || empty(), defender: v || empty()});
+    const act = perSide(f.activated, () => []), sel = perSide(f.selections, () => ({}));
+    Object.assign(fight, {phase: f.phase || fight.phase, distance: f.distance ?? fight.distance, trials: f.trials || fight.trials,
+      fish: !!f.fish, lethal: f.lethal !== false, flags: new Set(f.flags || []),
+      activated: {attacker: new Set(act.attacker || []), defender: new Set(act.defender || [])},
+      selections: {attacker: {...(sel.attacker || {})}, defender: {...(sel.defender || {})}},
+      poolOrder: f.poolOrder || [], allocation: f.allocation || [], precisionTarget: f.precisionTarget || null});
+  }
+}
+
+// ======================================================================= rules in play
+function unitRules(s) {
+  const ms = members(s);
+  if (!ms.length) return [];
+  const out = [];
+  const add = (rules, src) => rules.forEach((r) => out.push({rule: r, src}));
+  const named = new Set();
+  for (const m of ms) {
+    add(vfilter(s, m.ds.abilities), m.ds.name);
+    add(vfilter(s, m.ds.wargear_abilities), m.ds.name);
+    sheetArmyRules(m.ds, selectedDets(s), s.source === "list" ? null : keywordChoice(s, m.ds), sideEnhancements(s), fight.selections[sideKey(s)])
+      .forEach((r) => named.add(r));
+  }
+  add(s.data.faction_rules.filter((r) => named.has(r.name) || ((r.effects || []).length && r.effects.every((e) => e.applies_to === "friendly"))), "army");
+  for (const d of selectedDets(s)) add(d.rules, d.name);
+  add(sideEnhancements(s), "enhancement");
+  for (const st of strategemPool(s)) if (s.strats.has(st.name)) add([st], "stratagem");
+  return out;
+}
+
+const sideKey = (s) => (s === sides.defender ? "defender" : "attacker");
+
+function sideEnhancements(s) {
+  const byName = new Map(selectedDets(s).flatMap((d) => d.enhancements).map((e) => [e.name, e]));
+  if (s.source === "list") return members(s).map((m) => byName.get(m.enhancement)).filter(Boolean);
+  const e = byName.get(s.enhancement);
+  return e ? [e] : [];
+}
+
+const selectedDets = (s) => s.dets.map((n) => s.data.detachments.find((d) => d.name === n)).filter(Boolean);
+function selectedEnhancement(s) {
+  return sideEnhancements(s)[0] || null;
+}
+function strategemPool(s) {
+  const seen = new Set(), out = [];
+  for (const st of [...selectedDets(s).flatMap((d) => vfilter(s, d.stratagems)), ...DB.core_stratagems]) {
+    if (!seen.has(st.name)) { seen.add(st.name); out.push(st); }
+  }
+  return out;
+}
+
+function walkCondition(c, fn) {
+  if (!c) return;
+  fn(c);
+  for (const x of c.conditions || []) walkCondition(x, fn);
+  if (c.condition) walkCondition(c.condition, fn);
+}
+
+const DERIVED = /(^attack\.)|(\.within_)|(^used\.)|(^owner\.)|\.(below_starting_strength|at_or_below_half_strength|below_half_strength|attached|has_character)$/;
+const STANDARD_FLAGS = {
+  shooting: ["attacker.engaged", "attacker.engaged_elsewhere", "target.engaged", "attacker.remained_stationary", "attacker.moved_over_3in", "attacker.advanced", "attacker.on_objective",
+             "target.on_objective", "target.in_cover", "attacker.plunging_fire", "shooting.snap", "shooting.indirect",
+             "target.visible_to_friendly"],
+  fight: ["attacker.charged", "attacker.on_objective", "target.on_objective"],
+};
+
+// Does an effect of a rule owned by `sideKey` matter for the current attack?
+function relevant(e, sideKey) {
+  if (sideKey === "attacker") return e.applies_to === "enemy" ? e.side !== "offense" : e.side !== "defense";
+  return e.applies_to === "enemy" ? e.side === "offense" : e.side !== "offense";
+}
+const ruleRelevant = (rule, sideKey) => (rule.effects || []).some((e) => relevant(e, sideKey));
+
+// States ("attacker.<x>" / "target.<x>") tested by the side's relevant effects.
+function testedStates(k) {
+  const prefix = k === "attacker" ? "attacker." : "target.";
+  const out = new Set();
+  for (const {rule} of unitRules(sides[k])) {
+    for (const e of rule.effects || []) {
+      if (!relevant(e, k)) continue;
+      walkCondition(e.condition, (c) => { if (c.kind === "Flag" && c.name.startsWith(prefix)) out.add(c.name.slice(prefix.length)); });
+    }
+  }
+  return out;
+}
+
+// A choice effect that only sets states matters only if this side's effects test one of them
+// (e.g. Dark Pacts: its states feed attacks only, so a defending unit never shows the choice).
+function choiceMatters(e, k, tested) {
+  const mods = e.modifiers || [];
+  if (!mods.length || mods.some((m) => m.kind !== "SetFlag")) return true;
+  return mods.some((m) => tested.has(m.name));
+}
+
+// States set by `flag` modifiers of rules (dark_pact...): name -> true. A side is offered such a
+// state as a situation flag only if one of its own rules can set it (Khorne Berzerkers in a
+// Chaos Space Marines army have no Dark Pacts, so no "dark pact" flag).
+// Only states set through a choice (an option or an optional rule) are managed this way: a state
+// some rule also sets outright (Dark Vitality: Empowered) stays a flag anyone can toggle.
+const setFlagsOf = (rules, chosenOnly = false) => new Set(rules.flatMap((r) => (r.effects || [])
+  .filter((e) => !chosenOnly || r.optional || (e.select || "").startsWith("option:"))
+  .flatMap((e) => (e.modifiers || []).filter((m) => m.kind === "SetFlag").map((m) => m.name))));
+const ruleStates = new Map();  // view -> Set
+function ruleStatesOf(view) {
+  if (!ruleStates.has(view)) {
+    const d = viewData(view);
+    ruleStates.set(view, setFlagsOf([...d.faction_rules, ...DB.core_stratagems,
+      ...d.detachments.flatMap((x) => [...x.rules, ...x.enhancements, ...x.stratagems]),
+      ...d.datasheets.flatMap((x) => [...x.abilities, ...(x.wargear_abilities || [])])], true));
+  }
+  return ruleStates.get(view);
+}
+
+function analyseRules() {
+  const flags = new Map();   // flag -> [sources]
+  const own = {attacker: setFlagsOf(unitRules(sides.attacker).map((x) => x.rule)),
+               target: setFlagsOf(unitRules(sides.defender).map((x) => x.rule))};
+  const managed = new Set([...ruleStatesOf(sides.attacker.view), ...ruleStatesOf(sides.defender.view)]);
+  const offered = (name) => { const [who, st] = name.split(/\.(.*)/s); return !(who in own) || !managed.has(st) || own[who].has(st); };
+  const optional = new Map(); // "<side>|<name>" -> {name, side, src}
+  const selects = new Map();  // "<side>|<rule name>" -> {rule, side, kind, labels:Set, src, picks}
+  for (const k of ["attacker", "defender"]) {
+    const tested = testedStates(k);
+    for (const {rule, src} of unitRules(sides[k])) {
+      const label = `${k === "attacker" ? "A" : "D"}: ${rule.name}`;
+      if (rule.optional && ruleRelevant(rule, k)) optional.set(`${k}|${rule.name}`, {name: rule.name, side: k, src: label});
+      for (const e of rule.effects || []) {
+        if (!relevant(e, k)) continue;
+        walkCondition(e.condition, (c) => {
+          if (c.kind === "Flag") {
+            if (c.name.startsWith("used.")) {
+              const n = c.name.slice(5);
+              if (![...optional.values()].some((o) => o.side === k && slug(o.name) === n)) optional.set(`${k}|${n}`, {name: n, side: k, src: label});
+            } else if (!DERIVED.test(c.name) && offered(c.name)) {
+              (flags.get(c.name) || flags.set(c.name, []).get(c.name)).push(rule.name);
+            }
+          }
+        });
+        if (e.select && choiceMatters(e, k, tested)) {
+          const key = `${k}|${rule.name}`;
+          const sel = selects.get(key) || {rule: rule.name, side: k, kind: e.select.startsWith("option:") ? "option" : e.select, labels: new Set(), src: label,
+            picks: rule.picks_detachment && !sides[k].dets.includes(rule.picks_detachment) ? 1 : rule.picks || 1};
+          if (e.select.startsWith("option:")) sel.labels.add(e.select.slice(7));
+          selects.set(key, sel);
+        }
+      }
+      // options a grant depends on (Blood Tithe's Might of Khorne gives Blessings of Khorne)
+      for (const need of Object.values(rule.grants || {})) {
+        for (const n of need.filter((x) => x.startsWith("option:"))) {
+          const key = `${k}|${rule.name}`;
+          const sel = selects.get(key) || {rule: rule.name, side: k, kind: "option", labels: new Set(), src: label, picks: rule.picks || 1};
+          sel.labels.add(n.slice(7));
+          selects.set(key, sel);
+        }
+      }
+    }
+  }
+  for (const f of STANDARD_FLAGS[fight.phase]) if (!flags.has(f)) flags.set(f, []);
+  return {flags, optional, selects};
+}
+
+// ======================================================================= weapons
+function equippedWeapons(s) {
+  // weapon name -> {count, profiles: [WeaponProfile], melee}: the profiles usable in the current
+  // phase (a weapon can have a ranged and a melee profile: Guardian Spear)
+  const melee = fight.phase === "fight";
+  const inPhase = (profiles) => profiles.filter((p) => (p.range == null) === melee);
+  const out = new Map();
+  for (const m of members(s)) {
+    for (const line of m.ds.composition) {
+      const n = m.counts?.[line.model] ?? line.min;
+      for (let i = 0; i < n; i++) {
+        const names = m.wargear?.[`${line.model}#${i}`] ?? m.wargear?.[line.model] ?? line.wargear ?? [];
+        for (const w of names) {
+          const weapon = m.ds.weapons.find((x) => x.name === w);
+          if (!weapon) continue;  // wargear ability (e.g. Relic Shield)
+          const profiles = inPhase(vfilter(s, weapon.profiles));
+          if (!profiles.length) continue;
+          const cur = out.get(w) || {count: 0, profiles, melee};
+          cur.count += 1;
+          out.set(w, cur);
+        }
+      }
+    }
+  }
+  for (const enh of sideEnhancements(s)) {
+    for (const w of enh.weapons || []) {
+      const profiles = inPhase(w.profiles);
+      if (profiles.length) out.set(w.name, {count: 1, profiles, melee});
+    }
+  }
+  return out;
+}
+
+// 24.07: each model (excluding MONSTER/VEHICLE models) shoots either its [CLOSE-QUARTERS] weapons
+// or its other ranged weapons. Every weapon is used by default: the engine picks per model the type
+// it has more of (other weapons on a tie). Checking a ranged weapon selects its type for every model.
+const isCQ = (info) => !info.melee && info.profiles.some((p) => (p.abilities || []).some((a) => a.kind === "CloseQuarters"));
+function defaultWeaponChoice(s, w, info, all) {
+  return info.profiles[0].name;
+}
+
+function weaponChoice(s, w, info, all) {
+  return s.weapons[w] ?? defaultWeaponChoice(s, w, info, all);
+}
+
+function profileSuffix(weapon, profile) {
+  return profile.name.startsWith(weapon) ? profile.name.slice(weapon.length).replace(/^\s*[-–]\s*/, "") : profile.name;
+}
+
+function selectedWeaponArgs() {
+  const s = sides.attacker, out = [];
+  const all = equippedWeapons(s);
+  for (const [w, info] of all) {
+    if (info.melee !== (fight.phase === "fight")) continue;
+    const choice = weaponChoice(s, w, info, all);
+    if (choice === "off") continue;
+    const prof = info.profiles.find((p) => p.name === choice) || info.profiles[0];
+    const suffix = info.profiles.length > 1 ? profileSuffix(w, prof) : "";
+    out.push(suffix ? `${w}:${suffix}` : w);
+  }
+  return out;
+}
+
+// ======================================================================= side panels
+function dpUsed(s) { return selectedDets(s).reduce((n, d) => n + d.dp, 0); }
+function canAdd(s, d) {
+  if (s.dets.includes(d.name)) return true;
+  if (dpUsed(s) + d.dp > MAX_DP) return false;
+  return !(d.unique && selectedDets(s).some((x) => x.unique === d.unique));
+}
+
+function leaderOptions(s) {
+  const ds = sheetOf(s);
+  if (!ds) return [];
+  const me = ds.name.toLowerCase();
+  return s.data.datasheets.filter((l) => (sheetListed(l, s.dets) || l.name === s.leader) && vfilter(s, l.attachments).some((a) => a.units.some((u) => u.toLowerCase() === me)));
+}
+
+function profileTable(ds) {
+  if (!ds) return "";
+  return `<div class="scroll"><table><tr><th>Model</th><th class="c">M</th><th class="c">T</th><th class="c">Sv</th><th class="c">InSv</th><th class="c">W</th><th class="c">OC</th></tr>
+    ${ds.models.map((m) => { const p = m.profile; return `<tr><td>${esc(m.name)}</td><td class="c">${p.M == null ? "-" : p.M + '"'}</td><td class="c">${p.T}</td><td class="c">${plus(p.Sv)}</td><td class="c">${plus(p.InSv)}</td><td class="c">${p.W}</td><td class="c">${dash(p.OC)}</td></tr>`; }).join("")}</table></div>`;
+}
+
+function sourceChooser(k) {
+  const s = sides[k];
+  const loaded = lists.data.map((r, i) => (r && !r.error ? i : null)).filter((i) => i != null);
+  if (!loaded.length) return "";
+  return `<div class="srcseg"><button data-act="source" data-src="db" class="${s.source === "db" ? "on" : ""}">Database</button>
+    ${loaded.map((i) => `<button data-act="source" data-src="${i}" class="${s.source === "list" && s.list === i ? "on" : ""}" title="${esc(lists.data[i].name)}">List ${"AB"[i]}</button>`).join("")}</div>`;
+}
+
+function renderListSide(k) {
+  const s = sides[k];
+  const r = rosterOf(s);
+  const g = groupOf(s);
+  let html = `<h2>${k}</h2>${sourceChooser(k)}
+    <div><b>${esc(r.name)}</b> <span class="sub">${esc(r.catalogue)} · ${r.points} pts</span></div>
+    <div class="row" style="margin-top:6px"><select class="grow" data-act="group">${r.groups.map((x) => `<option value="${esc(x.uid)}" ${x.uid === s.group ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select></div>`;
+  for (const m of members(s)) {
+    html += `<div class="member"><div><b>${esc(m.ds.name)}</b> ${m.role ? `<span class="role">${esc(m.role)}</span>` : ""}
+      ${m.enhancement ? `<span class="chip">${esc(m.enhancement)}</span>` : ""}</div>`;
+    const lines = [];
+    for (const line of m.ds.composition) {
+      const n = m.counts?.[line.model] ?? 0;
+      if (!n) continue;
+      const groupsByGear = new Map();
+      for (let i = 0; i < n; i++) {
+        const gear = (m.wargear?.[`${line.model}#${i}`] ?? line.wargear ?? []).join(", ");
+        groupsByGear.set(gear, (groupsByGear.get(gear) || 0) + 1);
+      }
+      for (const [gear, c] of groupsByGear) lines.push(`<div class="sub">${c} × ${esc(line.model)} — ${esc(gear)}</div>`);
+    }
+    html += lines.join("") + profileTable(m.ds) + `</div>`;
+  }
+  html += `<h3>Detachments</h3><div class="chips">${s.dets.map((d) => `<span class="chip">${esc(d)}</span>`).join("") || `<span class="sub">none</span>`}</div>`;
+  if (r.warnings?.length) html += `<details><summary class="sub">${r.warnings.length} import warning(s)</summary>${r.warnings.map((w) => `<div class="sub">${esc(w)}</div>`).join("")}</details>`;
+  if (k === "attacker") html += weaponsBlock(s);
+  sideEl(k).innerHTML = html;
+}
+
+function weaponsBlock(s) {
+  const all = equippedWeapons(s);
+  const ws = [...all].filter(([, i]) => i.melee === (fight.phase === "fight"));
+  let html = `<h3>${fight.phase === "fight" ? "Melee" : "Ranged"} weapons used</h3>`;
+  html += ws.length ? ws.map(([w, info]) => {
+    const choice = weaponChoice(s, w, info, all);
+    const p = info.profiles.find((x) => x.name === choice) || info.profiles[0];
+    const opts = info.profiles.length > 1
+      ? `<select data-act="wprof" data-weapon="${esc(w)}">${info.profiles.map((pp) => `<option value="${esc(pp.name)}" ${pp.name === choice ? "selected" : ""}>${esc(profileSuffix(w, pp))}</option>`).join("")}</select>` : "";
+    return `<div class="weapon-line"><input type="checkbox" data-act="wuse" data-weapon="${esc(w)}" ${choice === "off" ? "" : "checked"}>
+      <b>${esc(w)}</b> <span class="muted">×${info.count}</span> ${opts}
+      <span class="sub">${p.range == null ? "Melee" : p.range + '"'} A${esc(p.A)} ${plus(p.skill)} S${dash(p.S)} AP${p.AP ?? 0} D${esc(p.D)}</span>
+      ${(p.abilities || []).map((a) => `<span class="wab">${esc(abilityLabel(a))}</span>`).join("")}</div>`;
+  }).join("") : `<div class="sub">No ${fight.phase === "fight" ? "melee" : "ranged"} weapons.</div>`;
+  if (fight.phase !== "fight" && ws.some(([, i]) => isCQ(i)) && ws.some(([, i]) => !isCQ(i)))
+    html += `<div class="sub" style="margin-top:4px">Each model shoots its [CLOSE-QUARTERS] weapons or its other ranged weapons: with both checked, the type it has more of (other weapons on a tie). Checking a weapon selects its type.</div>`;
+  if (s.source !== "list") html += `<div class="sub" style="margin-top:4px">Default weapons only (weapon swaps are not applied; Equipment adds wargear items).</div>`;
+  return html;
+}
+
+function renderSide(k) {
+  const s = sides[k];
+  if (s.source === "list" && rosterOf(s)) { renderListSide(k); return; }
+  const ds = sheetOf(s);
+  const lds = leaderOf(s);
+  const views = factions[s.faction].views;
+  const words = ds ? sheetWords(ds, selectedDets(s)) : null;
+  const lwords = lds ? sheetWords(lds, selectedDets(s)) : null;
+  const leaders = leaderOptions(s);
+
+  let html = `<h2>${k}</h2>${sourceChooser(k)}
+  <div class="row"><select class="grow" data-act="faction">${Object.entries(factions).map(([fk, f]) => `<option value="${esc(fk)}" ${fk === s.faction ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select></div>
+  ${views.length > 1 ? `<div class="row"><select class="grow" data-act="view">${views.map((v) => `<option value="${esc(v.key)}" ${v.key === s.view ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></div>` : ""}
+  <div class="row"><input type="search" class="grow" data-act="filter" placeholder="filter datasheets…" value="${esc(s.filter || "")}"></div>
+  <div class="row"><select class="grow" data-act="sheet" size="1">${s.data.datasheets.filter((d) => d.name === s.sheet || (sheetListed(d, s.dets)
+      && (!s.filter || d.name.toLowerCase().includes(s.filter.toLowerCase()))))
+      .map((d) => { const tag = bookTag(d, s.view, s.data.chapter);
+        return `<option value="${esc(d.name)}" ${d.name === s.sheet ? "selected" : ""}>${esc(d.name)}${tag ? ` · ${esc(tag)}` : ""}</option>`; }).join("")}</select></div>`;
+  if (!ds) { sideEl(k).innerHTML = html + `<div class="sub">No datasheet.</div>`; return; }
+
+  const bounds = countBounds(ds, s.counts);
+  html += `<h3>Models</h3>` + ds.composition.map((c) => { const [lo, hi] = bounds[c.model];
+    const split = c.split_from ? ` <span class="sub" title="Added during the battle (Split)">+${c.split_per ?? 1} per ${esc(c.split_from)} destroyed</span>` : "";
+    return `<div class="row"><label class="grow">${esc(c.model)}${split}</label>
+    ${c.min === c.max && lo === hi ? `<span class="muted">${c.min}</span>` : `<input type="number" min="${lo}" max="${hi}" value="${s.counts[c.model] ?? c.min}" data-act="count" data-model="${esc(c.model)}" style="width:64px">`}</div>`; }).join("");
+
+  const linkedNames = (ds.linked || []).filter((n) => s.data.datasheets.some((d) => d.name === n));
+  if (linkedNames.length) {
+    html += `<h3>Model ${k === "defender" ? "targeted" : "attacking"}</h3><div class="row"><select class="grow" data-act="linked">
+      <option value="">${esc(ds.name)}</option>${linkedNames.map((n) => `<option ${n === s.linkedModel ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>`;
+  }
+  if (leaders.length) {
+    html += `<h3>Leader / support</h3><div class="row"><select class="grow" data-act="leader"><option value="">— none —</option>
+      ${leaders.map((l) => `<option ${l.name === s.leader ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></div>`;
+  }
+  html += gearBlock(s);
+  html += `<h3>Profiles</h3>${profileTable(ds)}${lds ? profileTable(lds) : ""}`;
+
+  html += `<h3>Detachments <span class="sub">${dpUsed(s)}/${MAX_DP} DP</span></h3><div class="dets">
+    ${s.data.detachments.map((d) => { const on = s.dets.includes(d.name); const off = !on && !canAdd(s, d);
+      return `<span class="det ${on ? "on" : ""} ${off ? "off" : ""}" data-act="det" data-det="${esc(d.name)}" title="${esc((d.book || "") + (d.unique ? " · UNIQUE: " + d.unique : ""))}">${esc(d.name)}<b>${d.dp}</b></span>`; }).join("")}</div>`;
+  const unavailable = s.dets.filter((n) => (ds.unavailable_in || []).includes(n));
+  if (unavailable.length) html += `<div class="warn">${esc(ds.name)} cannot be included in ${unavailable.map(esc).join(", ")}</div>`;
+
+  const enhs = selectedDets(s).flatMap((d) => vfilter(s, d.enhancements));
+  if (enhs.length) {
+    const ok = (e) => [words, lwords].some((w) => w && !w.has("EPIC HERO") && eligibleFor(e.eligibility_match, w) !== false);
+    html += `<h3>Enhancement</h3><div class="row"><select class="grow" data-act="enh"><option value="">— none —</option>
+      ${enhs.map((e) => `<option value="${esc(e.name)}" ${e.name === s.enhancement ? "selected" : ""}>${ok(e) ? "" : "✗ "}${esc(e.name)} (${e.points} pts${e.upgrade ? ", upgrade" : ""})</option>`).join("")}</select></div>`;
+  }
+
+  if (k === "attacker") html += weaponsBlock(s);
+  sideEl(k).innerHTML = html;
+}
+const sideEl = (k) => $(k);
+
+// ======================================================================= middle panel
+function stratAllowed(st, sideKey) {
+  if (st.phases?.length && !st.phases.includes(fight.phase)) return false;
+  if (fight.phase === "shooting") {
+    if (sideKey === "attacker" && st.turn === "opponent") return false;
+    if (sideKey === "defender" && st.turn === "your") return false;
+  }
+  return fight.showAllStrats || ((st.fidelity || "full") !== "none" && ruleRelevant(st, sideKey));
+}
+
+function renderMid() {
+  const {flags, optional, selects} = analyseRules();
+  const flagGroups = {attacker: [], target: [], other: []};
+  for (const [f, srcs] of [...flags].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const g = f.startsWith("attacker.") ? "attacker" : f.startsWith("target.") ? "target" : "other";
+    flagGroups[g].push([f, srcs]);
+  }
+  for (const f of [...fight.flags]) if (!flags.has(f)) fight.flags.delete(f);  // drop stale flags
+  const flagBox = (list) => list.map(([f, srcs]) => `<label title="${esc(srcs.length ? "Used by: " + [...new Set(srcs)].join(", ") : "standard")}">
+    <input type="checkbox" data-act="flag" data-flag="${esc(f)}" ${fight.flags.has(f) ? "checked" : ""}>${esc(f.replace(/^(attacker|target|shooting)\./, "").replace(/_/g, " "))}</label>`).join("");
+
+  let html = `<div class="row" style="justify-content:space-between">
+      <span class="seg"><button data-act="phase" data-phase="shooting" class="${fight.phase === "shooting" ? "on" : ""}">Shooting</button><button data-act="phase" data-phase="fight" class="${fight.phase === "fight" ? "on" : ""}">Fight</button></span>
+      <label>Distance <input type="number" min="0" max="72" step="1" value="${fight.distance}" data-act="distance" style="width:60px">"</label>
+      <label>Trials <select data-act="trials">${[4000, 20000, 50000, 100000].map((t) => `<option ${t === fight.trials ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+    </div>
+    <div id="results">${renderResults()}</div>
+    <h3>Situation — attacker</h3><div class="checks">${flagBox(flagGroups.attacker)}</div>
+    <h3>Situation — target</h3><div class="checks">${flagBox(flagGroups.target)}</div>
+    ${flagGroups.other.length ? `<h3>Shooting type / other</h3><div class="checks">${flagBox(flagGroups.other)}</div>` : ""}`;
+
+  if (optional.size) {
+    const pretty = (n) => (n.includes("_") ? n.split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ") : n);
+    html += `<h3>Optional abilities in use</h3><div class="checks">${[...optional.values()].map(({name: n, side, src}) => `<label title="${esc(src)}"><input type="checkbox" data-act="activate" data-side="${side}" data-name="${esc(n)}" ${fight.activated[side].has(n) ? "checked" : ""}>${esc(pretty(n))} <span class="src">${esc(src.split(":")[0])}</span></label>`).join("")}</div>`;
+  }
+  for (const k of ["attacker", "defender"]) for (const n of [...fight.activated[k]]) if (!optional.has(`${k}|${n}`)) fight.activated[k].delete(n);
+
+  if (selects.size) {
+    html += `<h3>Choices</h3>` + [...selects.values()].map((sel) => {
+      const {rule, side} = sel, chosen = fight.selections[side];
+      let opts = [...sel.labels];
+      if (sel.kind === "weapon") opts = [...equippedWeapons(sides[side]).keys()];
+      if (sel.kind === "model") {
+        const s = sides[side];
+        opts = [...(sheetOf(s)?.composition || []), ...(leaderOf(s)?.composition || [])].map((c) => c.model);
+      }
+      // several picks (e.g. two Experimental Augmentations): one dropdown per pick, stored as a list
+      const n = sel.picks || 1;
+      const cur = [].concat(chosen[rule] ?? []).slice(0, n);
+      if (Array.isArray(chosen[rule]) && chosen[rule].length > n) chosen[rule] = n > 1 ? cur : cur[0];
+      const dropdowns = Array.from({length: n}, (_, i) => `<select data-act="select" data-side="${side}" data-rule="${esc(rule)}" data-idx="${i}"><option value="">—</option>${opts.map((o) => `<option ${cur[i] === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`).join(" ");
+      return `<div class="row"><label class="grow">${esc(rule)} <span class="sub">${esc(sel.src.split(":")[0])}</span></label>${dropdowns}</div>`;
+    }).join("");
+  }
+  for (const k of ["attacker", "defender"]) for (const r of Object.keys(fight.selections[k])) if (!selects.has(`${k}|${r}`)) delete fight.selections[k][r];
+
+  for (const k of ["attacker", "defender"]) {
+    const s = sides[k];
+    const pool = strategemPool(s).filter((st) => stratAllowed(st, k) || s.strats.has(st.name));
+    html += `<h3>Stratagems — ${k}</h3>` + (pool.length ? `<div class="checks">${pool.map((st) => `<label title="${esc((st.when ? "WHEN: " + st.when + "\n" : "") + (st.target ? "TARGET: " + st.target + "\n" : "") + st.text)}">
+      <input type="checkbox" data-act="strat" data-side="${k}" data-name="${esc(st.name)}" ${s.strats.has(st.name) ? "checked" : ""}>${esc(st.name)} <span class="src">${st.cp}CP</span> <span class="fid ${st.fidelity || "full"}">${st.fidelity || "full"}</span></label>`).join("")}</div>`
+      : `<div class="sub">Select detachments to get their stratagems (core stratagems are always listed).</div>`);
+  }
+  html += `<h3>Engine options</h3><div class="checks">
+    <label><input type="checkbox" data-act="cfg" data-key="lethal" ${fight.lethal ? "checked" : ""}>use Lethal Hits</label>
+    <label><input type="checkbox" data-act="cfg" data-key="fish" ${fight.fish ? "checked" : ""}>re-roll non-crits (fish for crits)</label>
+    <label><input type="checkbox" data-act="cfg" data-key="showAllStrats" ${fight.showAllStrats ? "checked" : ""}>list non-combat stratagems</label></div>`;
+  $("mid").innerHTML = html;
+}
+
+function fmt(v, d = 2) { return v == null ? "-" : Number(v).toFixed(d); }
+
+function renderResults() {
+  const r = fight.result;
+  if (!r) return `<div class="sub">Computing…</div>`;
+  if (r.error) return `<div class="warn">${esc(r.error)}</div>`;
+  if (!r.pools.length) return `<div class="warn">The attacker has no selected ${fight.phase === "fight" ? "melee" : "ranged"} weapon that can be used.</div>`;
+  const e = r.expected, s = r.sim || {}, pending = !r.sim;  // step 1 has expected values only
+  const sv = (v) => (pending ? `<span class="sub">…</span>` : v);
+  let html = `<div class="sub">${esc(r.attacker.name)} (${r.attacker.points} pts) → ${esc(r.defender.name)} (${r.defender.models} models, ${r.defender.wounds} W, ${r.defender.points} pts)</div>
+    ${[...r.attacker.notes, ...r.defender.notes].map((n) => `<div class="sub">${esc(n)}</div>`).join("")}
+    <div class="big">
+      <div class="stat"><div class="v">${sv(fmt(s.mean_kills, 2))}</div><div class="l">models killed (sim)</div></div>
+      <div class="stat"><div class="v">${sv(fmt(s.mean_wounds, 1))}</div><div class="l">wounds dealt (sim)</div></div>
+      <div class="stat"><div class="v">${sv(fmt(100 * s.p_wipe, 1) + "%")}</div><div class="l">unit wiped</div></div>
+      <div class="stat"><div class="v">${sv(s.points_killed ?? "-")}</div><div class="l">pts removed (≈ by wounds)</div></div>
+    </div>
+    <div class="funnel"><b>Expected:</b> ${fmt(e.attacks, 1)} attacks <span class="arrow">→</span> ${fmt(e.hits)} hits
+      <span class="arrow">→</span> ${fmt(e.wounds)} wounds <span class="arrow">→</span> ${fmt(e.unsaved)} unsaved
+      <span class="arrow">→</span> ${fmt(e.damage_capped)} dmg${e.mortal_wounds ? ` + ${fmt(e.mortal_wounds)} MW` : ""}</div>
+    ${s.hazard_mortals ? `<div class="sub">Hazardous: ${fmt(s.hazard_mortals)} mortal wounds to the attacker on average</div>` : ""}
+    <h3>Attack profiles <span class="sub">resolved top to bottom in the simulation</span></h3><div class="scroll"><table><tr><th></th><th>Weapon</th><th class="c">A</th><th class="c">Hit</th><th class="c">S/T</th><th class="c">AP</th><th class="c">D</th><th>Save vs</th><th>Special</th></tr>
+    ${r.pools.map((p, i) => {
+      const sp = [p.hit_reroll && `RR hit ${p.hit_reroll}`, p.wound_reroll && `RR wound ${p.wound_reroll}`,
+        p.crit_hit < 6 && `crit hit ${p.crit_hit}+`, p.crit_wound < 6 && `crit wound ${p.crit_wound}+`,
+        p.sustained && `sustained ${p.sustained}`, p.lethal && "lethal", p.devastating && "devastating",
+        p.precision && "precision", p.hazardous && "hazardous", p.wound_mod && `wound ${p.wound_mod > 0 ? "+" : ""}${p.wound_mod}`].filter(Boolean);
+      const sv = `${p.save.Sv ? p.save.Sv + "+" : "-"}${p.save.InSv ? " / " + p.save.InSv + "++" : ""}${p.save.fnp ? " / FNP " + p.save.fnp + "+" : ""}`;
+      const ids = poolIds(r), at = ids.indexOf(p.id), first = r.pools.findIndex((x) => x.id === p.id) === i;
+      const mv = first && ids.length > 1 ? `<span class="mv"><button data-act="pool-move" data-id="${esc(p.id)}" data-dir="-1" ${at ? "" : "disabled"} title="Resolve earlier">▲</button><button data-act="pool-move" data-id="${esc(p.id)}" data-dir="1" ${at < ids.length - 1 ? "" : "disabled"} title="Resolve later">▼</button></span>` : "";
+      const carrier = r.pools.some((x) => x.carrier !== p.carrier) ? `<span class="sub">${esc(p.carrier)}: </span>` : "";
+      return `<tr><td>${mv}</td><td>${carrier}${p.count} × ${esc(p.weapon)}<div>${p.applied.map((a) => `<span class="chip">${esc(a)}</span>`).join(" ")}</div></td>
+        <td class="c">${esc(p.attacks)}</td><td class="c">${p.auto_hit ? "auto" : `${p.skill}+${p.hit_mod ? ` (${p.hit_mod > 0 ? "+" : ""}${p.hit_mod})` : ""}`}</td>
+        <td class="c">${p.S}/${p.T}</td><td class="c">${p.AP}</td><td class="c">${esc(p.D)}</td><td>${esc(sv)}</td><td class="sub">${sp.map(esc).join(", ")}</td></tr>`;
+    }).join("")}</table></div>
+    ${allocationBlock(r)}
+    ${pending ? `<div class="sub">Simulating ${fight.trials} trials…</div>` : `<details ${fight.distOpen ? "open" : ""} data-act="dist"><summary class="sub">Kill distribution (${s.trials} trials)</summary><div class="bars" style="margin-top:6px">
+      ${s.kills_dist.map((p, k) => { const atLeast = s.kills_dist.slice(k).reduce((a, b) => a + b, 0);
+        return `<span>${k}</span><div><div class="bar" style="width:${Math.max(0.5, 100 * p / Math.max(...s.kills_dist))}%"></div></div><span>${fmt(100 * p, 1)}%</span><span class="sub">≥${k}: ${fmt(100 * atLeast, 0)}%</span>`; }).join("")}
+    </div></details>`}`;
+  return html;
+}
+
+// Pool ids in resolution order (pools sharing an id stay together).
+const poolIds = (r) => [...new Set(r.pools.map((p) => p.id))];
+
+// The defender's allocation order: bodyguard model types, then CHARACTER ones (05.03), each
+// reorderable within its group; the starred character takes [PRECISION] attacks first (24.28).
+function allocationBlock(r) {
+  const types = r.defender.model_types || [];
+  if (types.length < 2 && !types.some((t) => t.character)) return "";
+  const precision = r.pools.some((p) => p.precision);
+  const row = (t, group) => {
+    const at = group.indexOf(t);
+    const mv = group.length > 1 ? `<span class="mv"><button data-act="alloc-move" data-name="${esc(t.name)}" data-dir="-1" ${at ? "" : "disabled"} title="Allocate earlier">▲</button><button data-act="alloc-move" data-name="${esc(t.name)}" data-dir="1" ${at < group.length - 1 ? "" : "disabled"} title="Allocate later">▼</button></span>` : "<span></span>";
+    const star = t.character ? `<button class="star ${t.precision_target ? "on" : ""}" data-act="star" data-name="${esc(t.name)}" title="Target of [PRECISION] attacks (e.g. Epic Challenge)">${t.precision_target ? "★" : "☆"}</button>` : "<span></span>";
+    return `${mv}<span>${t.count} × ${esc(t.name)} <span class="sub">${t.W} W${t.component !== r.defender.name ? " · " + esc(t.component) : ""}</span></span>${star}`;
+  };
+  const body = types.filter((t) => !t.character), chars = types.filter((t) => t.character);
+  return `<h3>Damage allocation <span class="sub">defender's order: bodyguard first, characters last${chars.length ? ` · ★ = target of precision attacks${precision ? "" : " (none this phase)"}` : ""}</span></h3>
+    <div class="alloc">${body.map((t) => row(t, body)).join("")}${chars.map((t) => row(t, chars)).join("")}</div>`;
+}
+
+function moveIn(list, item, dir) {
+  const i = list.indexOf(item), j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return list;
+  const out = [...list];
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}
+
+function onResultsClick(t) {
+  const r = fight.result;
+  if (!r || r.error) return false;
+  const act = t.dataset.act;
+  if (act === "pool-move") fight.poolOrder = moveIn(poolIds(r), t.dataset.id, Number(t.dataset.dir));
+  else if (act === "alloc-move") {
+    const types = r.defender.model_types, name = t.dataset.name;
+    const group = types.filter((x) => x.character === types.find((y) => y.name === name).character).map((x) => x.name);
+    const moved = moveIn(group, name, Number(t.dataset.dir));
+    const isChar = types.find((y) => y.name === name).character;
+    const body = types.filter((x) => !x.character).map((x) => x.name), chars = types.filter((x) => x.character).map((x) => x.name);
+    fight.allocation = isChar ? [...body, ...moved] : [...moved, ...chars];
+  }
+  else if (act === "star") fight.precisionTarget = fight.precisionTarget === t.dataset.name ? null : t.dataset.name;
+  else return false;
+  schedule();
+  return true;
+}
+
+// ======================================================================= compute
+let timer = null, seq = 0;
+function schedule() {
+  clearTimeout(timer);
+  timer = setTimeout(run, 200);
+  save();
+}
+
+function sidePayload(k) {
+  const s = sides[k];
+  if (s.source === "list") {
+    const [m0, ...rest] = groupOf(s)?.members || [];
+    return {view: s.view, datasheet: m0.datasheet, counts: m0.counts, wargear: m0.wargear,
+      component_enhancement: m0.enhancement, detachments: s.dets, stratagems: [...s.strats], ...choicesOf(k),
+      attached: rest.map((m) => ({datasheet: m.datasheet, counts: m.counts, wargear: m.wargear, enhancement: m.enhancement}))};
+  }
+  const [m0, lm] = members(s);
+  if (linkedOf(s)) return {view: s.view, datasheet: s.linkedModel, detachments: s.dets, stratagems: [...s.strats], ...choicesOf(k)};
+  return {view: s.view, datasheet: s.sheet, counts: s.counts, wargear: m0?.wargear, keyword_choice: m0 && keywordChoice(s, m0.ds),
+    leader: s.leader ? {datasheet: s.leader, wargear: lm?.wargear, keyword_choice: lm && keywordChoice(s, lm.ds)} : null, detachments: s.dets,
+    enhancement: sideEnhancements(s).length ? s.enhancement : null, stratagems: [...s.strats], ...choicesOf(k)};
+}
+const choicesOf = (k) => ({selections: fight.selections[k], activated: [...fight.activated[k]]});
+
+async function run() {
+  if (!members(sides.attacker).length || !members(sides.defender).length) return;
+  const my = ++seq;
+  $("status").textContent = "Computing…"; $("status").className = "";
+  const payload = {attacker: sidePayload("attacker"), defender: sidePayload("defender"), phase: fight.phase,
+    weapons: selectedWeaponArgs(), distance: fight.distance, flags: [...fight.flags], trials: fight.trials,
+    pool_order: fight.poolOrder, allocation: fight.allocation, precision_target: fight.precisionTarget, config: {fish_for_crits: fight.fish, use_lethal_hits: fight.lethal}};
+  const t0 = performance.now();
+  const post = async (body) => {
+    const res = await fetch("/api/matchup", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    return [res, await res.json()];
+  };
+  try {
+    // two steps: the expected values come back in milliseconds, then the simulation fills in
+    let [res, body] = await post({...payload, trials: 0});
+    if (my !== seq) return;
+    if (res.ok) {
+      fight.result = body;
+      $("results").innerHTML = renderResults();
+      $("status").textContent = "Simulating…";
+      [res, body] = await post(payload);
+      if (my !== seq) return;
+    }
+    fight.result = res.ok ? body : {error: body.error || res.statusText};
+    $("status").textContent = res.ok ? `Done in ${Math.round(performance.now() - t0)} ms` : "Error";
+    $("status").className = res.ok ? "" : "err";
+  } catch (e) {
+    if (my !== seq) return;
+    fight.result = {error: "Cannot reach the UWUr server. Start it with: python tools/serve_ui.py"};
+    $("status").textContent = "Server not reachable"; $("status").className = "err";
+  }
+  $("results").innerHTML = renderResults();
+}
+
+function renderAll() {
+  renderSide("attacker");
+  renderSide("defender");
+  renderMid();
+  schedule();
+}
+
+// ======================================================================= events
+function onSide(k, e) {
+  const s = sides[k];
+  const t = e.target.closest("[data-act]");
+  if (!t) return;
+  const act = t.dataset.act;
+  if (e.type === "click" && act !== "det" && act !== "source") return;
+  if (e.type !== "click" && (act === "det" || act === "source")) return;
+  if (act === "filter") { s.filter = t.value; const pos = t.selectionStart; renderSide(k); const el = sideEl(k).querySelector('[data-act="filter"]'); el.focus(); el.setSelectionRange(pos, pos); return; }
+  if (act === "source") {
+    if (e.type !== "click") return;
+    if (t.dataset.src === "db") setDatabase(s); else setList(s, Number(t.dataset.src), null);
+  }
+  else if (act === "group") { s.group = t.value; s.weapons = {}; }
+  else if (act === "faction") setView(s, firstView(t.value));
+  else if (act === "view") setView(s, t.value);
+  else if (act === "sheet") setSheet(s, t.value);
+  else if (act === "count") {
+    const ds = sheetOf(s);
+    const n = Number(t.value);
+    s.counts[t.dataset.model] = Number.isFinite(n) && t.value !== "" ? n : ds.composition.find((x) => x.model === t.dataset.model).min;
+    clampCounts(ds, s.counts);
+  }
+  else if (act === "leader") s.leader = t.value || null;
+  else if (act === "linked") { s.linkedModel = t.value || null; s.weapons = {}; }
+  else if (act === "enh") s.enhancement = t.value || null;
+  else if (act === "det") {
+    const d = s.data.detachments.find((x) => x.name === t.dataset.det);
+    if (s.dets.includes(d.name)) s.dets = s.dets.filter((n) => n !== d.name);
+    else if (canAdd(s, d)) s.dets.push(d.name);
+    else return;
+    if (s.enhancement && !selectedEnhancement(s)) s.enhancement = null;
+    const pool = new Set(strategemPool(s).map((x) => x.name));
+    s.strats = new Set([...s.strats].filter((n) => pool.has(n)));
+  }
+  else if (act === "wuse") {
+    const all = equippedWeapons(s);
+    const info = all.get(t.dataset.weapon);
+    if (t.checked && !info.melee) {  // that weapon's type for every model, the other type off (24.07)
+      for (const [w, i] of all) {
+        if (i.melee) continue;
+        const cur = weaponChoice(s, w, i, all);
+        s.weapons[w] = isCQ(i) !== isCQ(info) ? "off" : cur !== "off" ? cur : i.profiles[0].name;
+      }
+    } else s.weapons[t.dataset.weapon] = t.checked ? info.profiles[0].name : "off";
+  }
+  else if (act === "wprof") s.weapons[t.dataset.weapon] = t.value;
+  else if (act === "gear") s.gear[t.dataset.key] = t.type === "checkbox" ? Number(t.checked) : Math.max(0, Number(t.value) || 0);
+  else if (act === "gearkw") { s.gear[t.dataset.key] = t.value; s.weapons = {}; }
+  else return;
+  renderAll();
+}
+for (const k of ["attacker", "defender"]) {
+  sideEl(k).addEventListener("change", (e) => onSide(k, e));
+  sideEl(k).addEventListener("input", (e) => { if (e.target.dataset.act === "filter") onSide(k, e); });
+  sideEl(k).addEventListener("click", (e) => onSide(k, e));
+}
+
+$("mid").addEventListener("toggle", (e) => {
+  if (e.target.dataset?.act === "dist") fight.distOpen = e.target.open;
+}, true);
+$("mid").addEventListener("click", (e) => {
+  const r = e.target.closest('[data-act="pool-move"], [data-act="alloc-move"], [data-act="star"]');
+  if (r) { onResultsClick(r); return; }
+  const t = e.target.closest('[data-act="phase"]');
+  if (!t) return;
+  fight.phase = t.dataset.phase;
+  renderAll();
+});
+$("mid").addEventListener("change", (e) => {
+  const t = e.target.closest("[data-act]");
+  if (!t) return;
+  const act = t.dataset.act;
+  if (act === "flag") { t.checked ? fight.flags.add(t.dataset.flag) : fight.flags.delete(t.dataset.flag); renderSide("attacker"); }
+  else if (act === "activate") { const set = fight.activated[t.dataset.side]; t.checked ? set.add(t.dataset.name) : set.delete(t.dataset.name); }
+  else if (act === "select") {
+    const {rule, side} = t.dataset, chosen = fight.selections[side];
+    const boxes = [...$("mid").querySelectorAll("select[data-act=select]")].filter((x) => x.dataset.rule === rule && x.dataset.side === side);
+    const picked = boxes.map((x) => x.value).filter(Boolean);
+    if (!picked.length) delete chosen[rule];
+    else chosen[rule] = boxes.length > 1 ? [...new Set(picked)] : picked[0];
+  }
+  else if (act === "strat") { const s = sides[t.dataset.side]; t.checked ? s.strats.add(t.dataset.name) : s.strats.delete(t.dataset.name); renderAll(); return; }
+  else if (act === "distance") fight.distance = Math.max(0, Number(t.value) || 0);
+  else if (act === "trials") fight.trials = Number(t.value);
+  else if (act === "cfg") { fight[t.dataset.key] = t.checked; if (t.dataset.key === "showAllStrats") { renderMid(); return; } }
+  schedule();
+});
+
+async function loadLists(urls, applySaved) {
+  lists.urls = urls;
+  $("listA").value = urls[0] || ""; $("listB").value = urls[1] || "";
+  if (!urls.some((u) => u && u.trim())) return;
+  $("status").textContent = "Loading lists…"; $("status").className = "";
+  try {
+    const res = await fetch("/api/newrecruit", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({urls})});
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || res.statusText);
+    lists.data = [null, null];
+    let j = 0;
+    urls.forEach((u, i) => { if (u && u.trim()) lists.data[i] = body[j++] || null; });
+    const errors = lists.data.filter((r) => r?.error).map((r) => r.error);
+    for (const [k, i] of [["attacker", 0], ["defender", 1]]) {
+      const saved = applySaved?.[k];
+      if (saved?.source === "list" && lists.data[saved.list] && !lists.data[saved.list].error) {
+        setList(sides[k], saved.list, saved.group);
+        sides[k].strats = new Set(saved.strats || []);
+        sides[k].weapons = saved.weapons || {};
+      } else if (!applySaved && lists.data[i] && !lists.data[i].error) {
+        setList(sides[k], i, null);
+      }
+    }
+    $("status").textContent = errors.length ? `List error: ${errors.join("; ")}` : "Lists loaded.";
+    $("status").className = errors.length ? "err" : "";
+  } catch (e) {
+    $("status").textContent = `Cannot load lists: ${e.message}`; $("status").className = "err";
+  }
+  renderAll();
+}
+
+$("listform").addEventListener("submit", (e) => {
+  e.preventDefault();
+  loadLists([$("listA").value.trim(), $("listB").value.trim()], null);
+});
+$("swap").addEventListener("click", () => {
+  [sides.attacker, sides.defender] = [sides.defender, sides.attacker];
+  sides.attacker.key = "attacker"; sides.defender.key = "defender";
+  for (const k of ["attacker", "defender"]) { sides[k].strats = new Set(); sides[k].weapons = {}; }
+  renderAll();
+});
+
+restore();
+renderAll();
+if (lists.urls.some((u) => u)) loadLists(lists.urls, pendingSources);
+</script>
+</body>
+</html>

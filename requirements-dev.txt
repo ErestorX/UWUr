@@ -1,0 +1,3 @@
+cryptography>=42  # the encrypted database (uwur/sealed.py)
+numpy>=1.26  # the vectorised simulation (uwur/engine/vsim.py)
+pyflakes>=3.2  # lint: python -m pyflakes uwur tools tests

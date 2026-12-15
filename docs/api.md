@@ -1,0 +1,197 @@
+# UWUr engine API
+
+UWUr is a Warhammer 40,000 (11th edition) rules engine: every faction's datasheets, detachments,
+enhancements and stratagems, with their rules encoded so the engine applies them to attacks.
+Applications use it through `uwur.api`.
+
+## Install
+
+```
+pip install -e path/to/UWUr          # while developing both
+pip install path/to/UWUr             # a wheel with the database packaged inside
+pip install git+https://github.com/<owner>/<repo>.git
+```
+
+Python 3.10+, with `numpy` (the simulation) and `cryptography` (the encrypted database). The database is published **encrypted**
+(`UWUr_db.enc`, packaged as `uwur/_db.enc`): it opens with a key read from `$UWUR_KEY`, from the
+file named by `$UWUR_KEY_FILE`, or from a `uwur.key` file (repository root, then home folder). The
+key is never in the repository. The first use decrypts the database once into a cache folder
+(`$UWUR_CACHE`, else `~/.cache/uwur`).
+
+The database is found at `$UWUR_DB`, else a plain `UWUr_db` folder (packaged, or in the
+repository), else the encrypted bundle. `Engine("path/to/UWUr_db")` overrides all of them.
+
+## Quick start
+
+```python
+from uwur.api import Engine, ArmyList, UnitSpec, Side, Conditions
+
+engine = Engine()
+
+# Lists: from NewRecruit, or built by hand
+mine = engine.load_newrecruit("https://www.newrecruit.eu/app/list/AwCnh")
+theirs = ArmyList("orks", ["War Horde"], [
+    UnitSpec("Boyz", counts={"Boy": 19, "Boss Nob": 1}),
+    UnitSpec("Warboss"),
+    UnitSpec("Meganobz", attached=[UnitSpec("Big Mek")]),
+])
+engine.validate(theirs)          # ListReport: points per unit, warnings
+
+# One unit against another
+r = engine.duel(mine.side(0), theirs.side(1),
+                Conditions(phase="fight", flags=["attacker.charged"]), trials=4000)
+r.damage, r.kills, r.points_removed, r.sim["p_wipe"]
+
+# Every unit against every unit, both ways, shooting and fight
+m = engine.matrix(mine, theirs)
+m.best_targets("a", 0, "shooting")   # my unit 0's targets, best first
+m.threats_to("a", 0)                 # what hurts my unit 0 most
+m.to_rows()                          # flat rows for a table / DataFrame
+
+# Who should shoot what
+plan = engine.allocate(mine, theirs, phase="shooting", objective="points")
+plan.assignments, plan.targets       # with each target's simulated chance of being destroyed
+```
+
+## Specs (what the app stores)
+
+All are dataclasses with `to_dict()` / `from_dict()` (JSON, defaults omitted).
+
+| Spec | Fields |
+|---|---|
+| `UnitSpec` | `datasheet`, `counts` (model type -> number), `wargear` (model type or `"Model#i"` -> weapon/wargear names), `keyword_choice`, `enhancement`, `attached` (Leader/support `UnitSpec`s), `label`, `copy` (which unit of its datasheet it is in the list, for stepped points; `army.side(i)` fills it) |
+| `ArmyList` | `view` (faction folder, e.g. `"space_marines/blood_angels"`), `detachments`, `units`, `name`, `selections` (army-wide rule choices), `points`, `warnings`, `force_disposition`, `support` (`Support`s lent to its units in every matchup) |
+| `Side` | one unit in its army context: `view`, `unit`, `detachments`, `stratagems` used, `selections` and `activated` (this side's own choices and optional rules, see below), `support` (units of its army lending it their rules), `extra_effects` (ad-hoc effects in the DSL). `army.side(i, selections=..., support=[j, k])` or `Side.of("orks", "Boyz", counts=...)` |
+| `Support` | a unit of the army not in the fight that lends it its rules: `unit`, `activated` / `selections` (its own optional rules and choices), `distance` (inches to the supported unit; `None` = within any aura range), `rules` (the rules it lends; `None` = all), `supports` (in `ArmyList.support`: the list's units it supports; `None` = all others) |
+| `Conditions` | `phase` (`"shooting"`/`"fight"`), `distance` (inches; `None` = in range, no half-range bonus), `flags`, `activated` (optional rules used), `selections`, `stats`, `allocation` (defender's model order: bodyguard groups, then characters, by model type or model name), `precision_target` (the CHARACTER model, or model type, [PRECISION] attacks go to first), `pool_order` (attack pools' resolution order, by pool `id`), `roll_mod_cap`, `fish_for_crits`, `use_lethal_hits` |
+
+Views are listed by `engine.factions()`.
+
+## Rules browser
+
+| Call | Returns |
+|---|---|
+| `factions()` | `[{key, name, views: [{view, name}]}]` |
+| `detachments(view)`, `datasheets(view, detachments)`, `datasheet(view, name)` | model objects (`uwur.model`) |
+| `stratagems(view, detachments)` | the detachments' stratagems + core stratagems |
+| `enhancements(view, detachments, datasheet=None)` | with a datasheet, only those it is eligible for |
+| `rules(side)` | `RuleInPlay(rule, source)` for the unit: abilities, army rules, detachment rules, enhancements, stratagems |
+| `weapons(side, phase)` | `WeaponChoice(name, count, profiles, melee, default, close_quarters)`, all used by default. Each model (not MONSTER/VEHICLE) shoots its [CLOSE-QUARTERS] weapons or its other ranged weapons (24.07): with both types selected, the engine picks per model the type it has more of (other weapons on a tie); `select_type(choices, close_quarters)` selects one type for every model (the user picked a weapon of that type) |
+| `options(attacker, defender, phase)` | `SituationOptions`: `flags` (flag -> rules testing it), `optional` (side -> its optional rules), `choices` (side -> rule -> `Choice(kind, labels, side, picks)`), `stratagems` (side -> usable ones that change the attack); the rules the sides' supporting units lend are included, named `"<rule> (<unit>)"` |
+| `support_options(army, unit, role, phase)` | the list's other units whose rules can change this unit's attacks (`role="attacker"`) or the attacks against it (`"defender"`): `SupportOption(unit, name, rules)`, each rule a `LentRule(name, scope, range, optional, choices, flags)` |
+
+`options` is what a matchup screen offers: put toggled flags in `Conditions.flags`, and each side's
+optional rules, choices and stratagems in that side's `Side.activated`, `Side.selections` and
+`Side.stratagems` (`ArmyList.selections` holds army-wide choices, copied into every side of the
+list). A side's choices apply only to the rules it owns, so both sides can own the same rule and
+choose differently:
+
+```python
+rule = "Voice of Command"
+attacker = Side.of("astra_militarum", "Cadian Shock Troops", selections={rule: "take_aim"})
+defender = Side.of("astra_militarum", "Cadian Shock Troops", selections={rule: "take_cover"})
+engine.duel(attacker, defender, Conditions(distance=20))  # BS 3+ against a 4+ save
+```
+
+`Conditions.selections` / `Conditions.activated` apply to both sides; a side's own values replace
+them for its rules.
+
+### Supporting units and ad-hoc effects
+
+A duel is one unit (with its attached units) against another, but other units of the army change
+that fight: auras, abilities selecting a friendly unit, marks left on the enemy by a unit that shot
+earlier, enemy-scoped rules ("enemy units within 6\" of this model..."). Put those units in
+`Side.support`; they lend the duel their own rules (datasheet abilities, wargear, enhancements; army
+and detachment rules are every unit's already): the `friendly` effects to the side they support, the
+`enemy` effects to the other side.
+
+```python
+army = ArmyList("adepta_sororitas", ["Army of Faith"], [UnitSpec("Battle Sisters Squad"), UnitSpec("Immolator")])
+engine.support_options(army, 0)        # Immolator: Purge and Cleanse (flag target.marked)
+side = army.side(0, support=[1])        # or [Support(army.units[1], activated=[...], distance=5)]
+r = engine.duel(side, enemy, Conditions(distance=18, flags=["target.in_cover", "target.marked"]))
+r.pools[0]["applied"]                   # ["Purge and Cleanse (Immolator)"]
+```
+
+- Each lent rule is a copy named after its unit (`"Martial Exemplar (Lion El'jonson)"`): that name
+  shows in `applied` and in `options`. Its optional rules are used when named in
+  `Support.activated` (or by their lent name in `Side.activated`); its choices are read from
+  `Support.selections`.
+- Conditions are evaluated as usual: `owner:` / `attacker:` / `model:` tests see the supported unit,
+  board states (`target.marked`) are the matchup's flags, which `options` lists.
+- A rule whose text gives a range ("within 6\"") lends its friendly effects only when
+  `Support.distance` is within it; its enemy effects are lent whenever the rule is.
+- A rule the unit already has, or that another supporting unit already lends, is not lent again
+  (auras of one name do not stack).
+- `ArmyList.support` lends units in every matchup of the list (`matrix`, `allocate`), to the units
+  in `Support.supports` (default: all the others).
+- `Side.extra_effects`: effects written in the DSL (`"off: hit+1"`, `"def: core Feel No Pain 5+"`, see
+  docs/encoding.md), each applied to the side as one more rule named `"Extra: <effect>"`: a buff
+  from outside the list, or a "what if".
+
+### Shooting while engaged
+
+Three flags of `Conditions.flags` place the units:
+- `attacker.engaged`: the attacker is engaged with the target and uses close-quarters shooting
+  (10.06, what 10th edition called Big Guns Never Tire): [BLAST] weapons cannot fire at it, models
+  other than MONSTER/VEHICLE fire only [CLOSE-QUARTERS] weapons, MONSTER/VEHICLE models fire the
+  rest at -1 to hit.
+- `attacker.engaged_elsewhere`: the attacker is engaged with other units and shoots this one: only
+  MONSTER/VEHICLE models can, every attack at -1 to hit.
+- `target.engaged`: the target is engaged with other units: only a MONSTER/VEHICLE target can be
+  shot (17.03), not with [BLAST], at -1 to hit.
+
+Rules allowing more (Ceaseless Cannonade, Line of Fire...) are encoded and apply as usual; using one
+means its conditions ("no other friendly unit engaged with that enemy") are met. Attacks that cannot
+be made are dropped, like attacks out of range.
+
+### Models one by one
+
+Every model of a unit has its own name: `"Intercessor#3"` (as in `UnitSpec.wargear`), and a model
+type found more than once in an attached unit is numbered across it (`"Lieutenant#0"`,
+`"Lieutenant#1"`). `DuelResult.defender["instances"]` lists them in allocation order, each with its
+type, component, CHARACTER or not, W, wounds left, Sv / InSv, wargear and whether it is the precision
+target. `Conditions.allocation` takes model names as well as model types: a model named comes before
+the other models of its group, in the given order, as far as 05.03 allows (wounded models first,
+CHARACTERs last). `Conditions.precision_target` takes a model name the same way. With a simulation,
+`sim["alive"]` gives each model's chance to survive: the damage of two orders of identical models is
+the same, which models are left is not.
+
+## Computations
+
+- `duel(attacker, defender, conditions=None, weapons=None, trials=0)` -> `DuelResult` (`trials=0`:
+  expected values only, in milliseconds; a simulation of 20,000 trials typically takes 0.05-0.2 s): `pools`
+  (each set of identical attacks with its characteristics and the rules applied), `expected`,
+  `sim` (with `trials`; `sim["alive"]`: each model's chance to survive), and `damage` / `kills` / `points_removed`. Pools come in resolution order,
+  each with an `id` (`"<datasheet>/<weapon profile>"`) to reorder them with `Conditions.pool_order`;
+  `defender["model_types"]` lists the defender's model types in allocation order (bodyguard first,
+  characters last, the precision target flagged), `defender["instances"]` its models one by one, to
+  reorder with `Conditions.allocation` (`defender["models"]` is their number). Only the
+  simulation depends on these orders: damage carries over from one pool to the next. `weapons=None` fires every
+  weapon of the phase, choosing for each multi-profile weapon (frag / krak) the profile with the
+  best expected damage against this target.
+- `matrix(a, b, phases=("shooting", "fight"), conditions=None, trials=0)` -> `Matrix` of `Cell`s
+  (`direction` `"ab"`/`"ba"`, `attacker`, `defender` unit indices, `phase`, `damage`,
+  `wounds_fraction`, `kills`, `points_removed`, `efficiency` = points removed per 100 points of
+  the attacker, `p_wipe` with `trials`). Analytic by default: `kills` is then an estimate
+  (damage / average wounds per model).
+- `allocate(attackers, targets, phase, conditions=None, objective="points"|"kills"|"wipe",
+  units=None, target_units=None, trials=2000)` -> `Plan`. Greedy: each step assigns the attacker
+  and target worth the most given what the target has left after earlier assignments; then the
+  plan is simulated in order, damage carrying over. Whole units are assigned (no weapon split).
+- `validate(army)` -> `ListReport`: `points`, `units` (each unit's points and notes), `warnings`
+  (detachments, Detachment Points, datasheets and enhancements allowed, declared points). Stepped
+  costs ("1st-2nd units" / "3rd+ units") are charged to the list's later copies of the datasheet,
+  attached units included, in list order, with a note ("Lord Exultant: 3rd copy, 105 pts"); a
+  `Side` built outside a list is priced as a 1st copy. `BuiltSide.points`, and through it the duel,
+  matrix and allocation points, use the same copy numbers when the side comes from `army.side(i)`.
+
+Built units are cached by the engine: treat what `engine.build(side)` returns as read-only. An
+engine can be shared between threads: it computes one matchup at a time (`engine.lock`, which code
+resolving an `engine.matchup(...)` itself must hold too).
+
+## What is not modelled
+
+Movement, Battle-shock, objectives, CP, and resources such as Pain tokens, Yield Points or Battle
+Focus tokens (rules that spend them are options or flags). Each rule's `fidelity` says how well its
+attack effects are encoded (`full`, `partial`, `none`); see docs/encoding.md.

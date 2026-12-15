@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.cache/
+ui/data.js
+.idea/
+uwur.key
+*.key
+# the plain database stays local: the repository carries UWUr_db.enc
+UWUr_db/

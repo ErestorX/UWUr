@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UWUr Browser</title>
+<style>
+:root {
+  --bg: #f6f6f4; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dedcd6;
+  --accent: #8a1c1c; --accent-ink: #ffffff; --chip: #efede8; --hl: #fff4d6;
+  --full: #2e7d32; --partial: #b26a00; --none: #7a7a7a; --todo: #b00020;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161618; --panel: #1f1f22; --ink: #ececec; --muted: #9a9aa0; --line: #34343a;
+    --accent: #d05050; --accent-ink: #ffffff; --chip: #2a2a2e; --hl: #3a3220;
+    --full: #66bb6a; --partial: #ffb74d; --none: #9e9e9e; --todo: #ef5350;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+header h1 { font-size: 16px; margin: 0 12px 0 0; letter-spacing: .5px; }
+select, input[type=search] { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+.layout { display: grid; grid-template-columns: 280px 1fr; gap: 16px; padding: 16px; max-width: 1500px; margin: 0 auto; }
+@media (max-width: 800px) { .layout { grid-template-columns: 1fr; } #sidebar { max-height: 40vh; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+#sidebar { position: sticky; top: 64px; align-self: start; max-height: calc(100vh - 80px); display: flex; flex-direction: column; gap: 8px; }
+#sheetlist { overflow: auto; margin: 0; padding: 0; list-style: none; }
+#sheetlist li { padding: 5px 8px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; gap: 6px; }
+#sheetlist li:hover { background: var(--chip); }
+#sheetlist li.active { background: var(--accent); color: var(--accent-ink); }
+#sheetlist .tag { font-size: 11px; opacity: .75; white-space: nowrap; }
+.count { color: var(--muted); font-size: 12px; }
+main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h2 { margin: 0 0 4px; font-size: 22px; }
+h3 { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
+h4 { margin: 0; font-size: 15px; }
+.sub { color: var(--muted); font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; }
+td.c, th.c { text-align: center; }
+.scroll { overflow-x: auto; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { background: var(--chip); border-radius: 999px; padding: 1px 9px; font-size: 12px; white-space: nowrap; }
+.wab { font-size: 11px; color: var(--accent); font-weight: 600; text-transform: uppercase; margin-right: 6px; white-space: nowrap; }
+.rule { border-top: 1px solid var(--line); padding: 8px 0; }
+.rule:first-child { border-top: 0; }
+.rule .head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.rule .text { margin-top: 3px; }
+.rule .text ul { margin: 3px 0 3px 18px; padding: 0; }
+.fid { font-size: 11px; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; }
+.fid.full { color: var(--full); } .fid.partial { color: var(--partial); } .fid.none { color: var(--none); } .fid.todo, .fid.review { color: var(--todo); }
+details.enc summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-top: 3px; }
+details.enc pre { margin: 4px 0; padding: 6px 8px; background: var(--chip); border-radius: 6px; white-space: pre-wrap; font-size: 12px; }
+.note { color: var(--muted); font-size: 12px; font-style: italic; }
+.dets { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.det { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; cursor: pointer; user-select: none; }
+.det.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.det.off { opacity: .45; cursor: not-allowed; }
+.det .dp { float: right; font-weight: 700; }
+.det .meta { font-size: 11px; color: var(--muted); }
+.dpbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.warn { background: var(--hl); border-radius: 6px; padding: 6px 9px; margin: 8px 0; }
+.strat { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+.strat.dim, .dim { opacity: .5; }
+.strat .cp { font-weight: 700; color: var(--accent); }
+.strat dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0 0; }
+.strat dt { font-weight: 700; font-size: 12px; }
+.strat dd { margin: 0; }
+.eligible { color: var(--full); font-size: 12px; font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 1100px) { .grid2 { grid-template-columns: 1fr; } }
+label.opt { font-size: 12px; color: var(--muted); display: inline-flex; gap: 4px; align-items: center; }
+.empty { color: var(--muted); padding: 30px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>UWUr Browser</h1>
+  <label>Faction <select id="faction"></select></label>
+  <label id="subwrap">Sub-faction <select id="subfaction"></select></label>
+  <span class="count" id="dbinfo"></span>
+</header>
+<div class="layout">
+  <aside id="sidebar" class="panel">
+    <input type="search" id="search" placeholder="Search datasheets…">
+    <div class="count" id="listcount"></div>
+    <ul id="sheetlist"></ul>
+  </aside>
+  <main>
+    <section class="panel" id="detpanel"></section>
+    <section class="panel" id="sheet"><div class="empty">Select a datasheet.</div></section>
+    <section class="grid2">
+      <div class="panel" id="rules"></div>
+      <div class="panel" id="strats"></div>
+    </section>
+  </main>
+</div>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+"use strict";
+// ------------------------------------------------------------------ state
+const state = {faction: null, view: null, data: null, sheet: null, dets: [], showCore: false, dimStrats: true};
+
+function setView(factionKey, viewKey, keepDets = false) {
+  state.faction = factionKey;
+  state.view = viewKey;
+  state.data = viewData(viewKey);
+  if (!keepDets) state.dets = [];
+  state.dets = state.dets.filter((n) => state.data.detachments.some((d) => d.name === n));
+  if (state.sheet && !state.data.datasheets.some((d) => d.name === state.sheet)) state.sheet = null;
+  renderAll();
+}
+
+function writeHash() {
+  const p = new URLSearchParams();
+  p.set("v", state.view);
+  if (state.sheet) p.set("d", state.sheet);
+  if (state.dets.length) p.set("det", state.dets.join("|"));
+  history.replaceState(null, "", "#" + p.toString());
+}
+
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const v = p.get("v");
+  if (v && folders[v]) {
+    const m = folders[v].manifest;
+    const fk = m.family || v;
+    if (factions[fk]) {
+      state.sheet = p.get("d");
+      state.dets = (p.get("det") || "").split("|").filter(Boolean);
+      setView(fk, v, true);
+      return true;
+    }
+  }
+  return false;
+}
+
+// ------------------------------------------------------------------ rendering
+function renderHeader() {
+  const fsel = $("faction");
+  fsel.innerHTML = Object.entries(factions).map(([k, f]) => `<option value="${esc(k)}">${esc(f.name)}</option>`).join("");
+  fsel.value = state.faction;
+  const views = factions[state.faction].views;
+  $("subwrap").style.display = views.length > 1 ? "" : "none";
+  $("subfaction").innerHTML = views.map((v) => `<option value="${esc(v.key)}">${esc(v.name)}</option>`).join("");
+  $("subfaction").value = state.view;
+  const nSheets = Object.values(folders).reduce((n, f) => n + f.datasheets.length, 0);
+  $("dbinfo").textContent = `${nSheets} datasheets in database`;
+}
+
+function renderList() {
+  const q = $("search").value.trim().toLowerCase();
+  const list = state.data.datasheets.filter((d) => sheetListed(d, state.dets) && (!q || d.name.toLowerCase().includes(q) || d.keywords.join(" ").toLowerCase().includes(q)));
+  $("listcount").textContent = `${list.length} datasheets`;
+  $("sheetlist").innerHTML = list.map((d) => {
+    const tag = bookTag(d, state.view, state.data.chapter);
+    return `<li data-name="${esc(d.name)}" class="${d.name === state.sheet ? "active" : ""}"><span>${esc(d.name)}</span><span class="tag">${esc(tag)}</span></li>`;
+  }).join("") || `<li class="count">No match</li>`;
+}
+
+function dpUsed() {
+  return state.dets.reduce((n, name) => n + (state.data.detachments.find((d) => d.name === name)?.dp || 0), 0);
+}
+
+function canAdd(det) {
+  if (state.dets.includes(det.name)) return true;
+  if (dpUsed() + det.dp > MAX_DP) return false;
+  if (det.unique) {
+    const clash = state.dets.some((n) => state.data.detachments.find((d) => d.name === n)?.unique === det.unique);
+    if (clash) return false;
+  }
+  return true;
+}
+
+function renderDetachments() {
+  const used = dpUsed();
+  const ds = currentSheet();
+  let warn = "";
+  if (ds && ds.unavailable_in?.length) {
+    const bad = state.dets.filter((n) => ds.unavailable_in.includes(n));
+    if (bad.length) warn = `<div class="warn">${esc(ds.name)} cannot be included in: ${bad.map(esc).join(", ")}</div>`;
+  }
+  const byBook = {};
+  for (const d of state.data.detachments) (byBook[d.book || "Codex"] ??= []).push(d);
+  $("detpanel").innerHTML = `
+    <div class="dpbar"><h3 style="margin:0">Detachments</h3><span><b>${used}</b> / ${MAX_DP} DP · ${state.dets.length} selected
+      ${state.dets.length ? `<button id="cleardets" type="button">Clear</button>` : ""}</span></div>
+    ${warn}
+    ${Object.entries(byBook).map(([book, dets]) => `
+      <div class="sub" style="margin:8px 0 4px">${esc(book)}</div>
+      <div class="dets">${dets.map((d) => {
+        const on = state.dets.includes(d.name);
+        const off = !on && !canAdd(d);
+        const why = off ? (d.unique && state.dets.some((n) => state.data.detachments.find((x) => x.name === n)?.unique === d.unique) ? `UNIQUE: ${d.unique} already taken` : "Not enough DP") : "";
+        return `<div class="det ${on ? "on" : ""} ${off ? "off" : ""}" data-det="${esc(d.name)}" title="${esc(why)}">
+          <span class="dp">${d.dp}DP</span><b>${esc(d.name)}</b>
+          <div class="meta">${(d.force_dispositions || []).map(esc).join(" · ")}${d.unique ? ` · UNIQUE: ${esc(d.unique)}` : ""}</div></div>`;
+      }).join("")}</div>`).join("")}`;
+}
+
+function currentSheet() {
+  return state.data.datasheets.find((d) => d.name === state.sheet) || null;
+}
+
+function variants(items) {
+  return (items || []).filter((x) => available(x, state.data.chapter));
+}
+
+function renderSheet() {
+  const ds = currentSheet();
+  if (!ds) { $("sheet").innerHTML = `<div class="empty">Select a datasheet.</div>`; return; }
+  const multi = ds.models.length > 1;
+  const profiles = `<div class="scroll"><table><tr>${multi ? "<th>Model</th>" : ""}<th class="c">M</th><th class="c">T</th><th class="c">Sv</th><th class="c">InSv</th><th class="c">W</th><th class="c">Ld</th><th class="c">OC</th><th>Base</th></tr>
+    ${ds.models.map((m) => { const p = m.profile; return `<tr>${multi ? `<td>${esc(m.name)}</td>` : ""}<td class="c">${p.M == null ? "-" : p.M + '"'}</td><td class="c">${p.T}</td><td class="c">${plus(p.Sv)}</td><td class="c">${plus(p.InSv)}</td><td class="c">${p.W}</td><td class="c">${plus(p.Ld)}</td><td class="c">${dash(p.OC)}</td><td class="sub">${esc(m.base)}</td></tr>`; }).join("")}</table></div>`;
+
+  const profilesOf = (melee) => ds.weapons.flatMap((w) => variants(w.profiles).filter((p) => (p.range == null) === melee));
+  const weaponTable = (melee) => {
+    const rows = profilesOf(melee);
+    if (!rows.length) return "";
+    return `<h3>${melee ? "Melee" : "Ranged"} weapons</h3><div class="scroll"><table><tr><th>Weapon</th><th class="c">Range</th><th class="c">A</th><th class="c">${melee ? "WS" : "BS"}</th><th class="c">S</th><th class="c">AP</th><th class="c">D</th></tr>
+      ${rows.map((p) => `<tr><td>${esc(p.name)}<div>${(p.abilities || []).map((a) => `<span class="wab">${esc(abilityLabel(a))}</span>`).join("")}</div></td>
+        <td class="c">${p.range == null ? "Melee" : p.range + '"'}</td><td class="c">${esc(p.A)}</td><td class="c">${plus(p.skill)}</td><td class="c">${dash(p.S)}</td><td class="c">${p.AP ?? 0}</td><td class="c">${esc(p.D)}</td></tr>`).join("")}</table></div>`;
+  };
+
+  const points = variants(ds.points);
+  const pointsHtml = points.length ? `<h3>Points</h3><div class="chips">${points.map((p) => `<span class="chip">${p.item ? `+ ${esc(p.item)}` : `${p.models} model${p.models > 1 ? "s" : ""}`}: <b>${p.points}</b>${p.tier ? ` <span class="sub">(${esc(p.tier)})</span>` : ""}</span>`).join("")}</div>` : "";
+
+  const attach = variants(ds.attachments);
+  const attachHtml = attach.length ? attach.map((a) => `<h3>${a.role === "support" ? "Support" : "Leader"}</h3><div class="chips">${a.units.map((u) => `<span class="chip">${esc(u)}</span>`).join("")}</div>`).join("") : "";
+
+  const comp = (ds.composition || []).map((c) => `<li>${c.min === c.max ? c.min : `${c.min}-${c.max}`} ${esc(c.model)}${c.wargear?.length ? ` <span class="sub">— ${c.wargear.map(esc).join(", ")}</span>` : ""}</li>`).join("");
+  const abilities = variants(ds.abilities);
+  const wargearAb = variants(ds.wargear_abilities);
+
+  $("sheet").innerHTML = `
+    <h2>${esc(ds.name)}</h2>
+    <div class="sub">${esc(ds.book)}${ds.requires_detachment ? ` · included with ${ds.requires_detachment.map(esc).join(" / ")}` : ""}${ds.source ? ` · <a href="${esc(ds.source)}" target="_blank" rel="noopener">source</a>` : ""}</div>
+    ${(ds.errata || []).map((e) => `<div class="warn">Errata: ${esc(e)}</div>`).join("")}
+    <h3>Profiles</h3>${profiles}
+    ${weaponTable(false)}${weaponTable(true)}
+    <div class="grid2">
+      <div>
+        <h3>Core abilities & army rules</h3>
+        <div class="chips">${(ds.core_abilities || []).map((a) => `<span class="chip">${esc(abilityLabel(a))}</span>`).join("")}
+          ${[...sheetArmyRules(ds, state.dets.map((n) => state.data.detachments.find((d) => d.name === n)).filter(Boolean))].map((r) => `<span class="chip"><b>${esc(r)}</b></span>`).join("")}</div>
+        <h3>Abilities</h3>${abilities.map((r) => ruleBlock(r)).join("") || `<div class="sub">None</div>`}
+        ${wargearAb.length ? `<h3>Wargear abilities</h3>${wargearAb.map((r) => ruleBlock(r)).join("")}` : ""}
+      </div>
+      <div>
+        <h3>Unit composition</h3><ul style="margin:0;padding-left:18px">${comp}</ul>
+        ${ds.wargear_options?.length ? `<h3>Wargear options</h3><ul style="margin:0;padding-left:18px">${ds.wargear_options.map((o) => `<li>${ruleText(o)}</li>`).join("")}</ul>` : ""}
+        ${attachHtml}
+        ${ds.transport ? `<h3>Transport</h3><div>${ruleText(ds.transport)}</div>` : ""}
+        ${pointsHtml}
+        <h3>Keywords</h3><div class="chips">${ds.keywords.map((k) => `<span class="chip">${esc(k)}</span>`).join("")}</div>
+        <div class="sub" style="margin-top:6px">Faction: ${ds.faction_keywords.map(esc).join(", ")}</div>
+      </div>
+    </div>`;
+}
+
+function renderRules() {
+  const ds = currentSheet();
+  const dets = state.dets.map((n) => state.data.detachments.find((d) => d.name === n)).filter(Boolean);
+  const words = ds ? sheetWords(ds, dets) : null;
+  const army = state.data.faction_rules;
+  let html = `<h3 style="margin-top:0">Army rules</h3>${army.map((r) => ruleBlock(r)).join("")}`;
+  for (const d of dets) {
+    html += `<h3>${esc(d.name)} — detachment rule${d.rules.length > 1 ? "s" : ""}</h3>${d.rules.map((r) => ruleBlock(r)).join("")}`;
+    const enh = variants(d.enhancements);
+    if (enh.length) {
+      html += `<h3>${esc(d.name)} — enhancements</h3>` + enh.map((e) => {
+        const epicHero = words && words.has("EPIC HERO");
+        const elig = epicHero ? false : eligibleFor(e.eligibility_match, words);
+        const why = epicHero ? "EPIC HERO models cannot be given enhancements" : "This datasheet does not match the eligibility (keyword heuristic)";
+        const badge = (e.upgrade ? `<span class="chip">UPGRADE</span>` : "") + `<span class="chip">${e.points} pts</span>` +
+          (elig ? `<span class="eligible" title="Heuristic keyword match">✓ eligible</span>` : "") +
+          (epicHero ? `<span class="chip">not for EPIC HERO</span>` : "");
+        const dim = state.dimStrats && elig === false;
+        return `<div class="${dim ? "dim" : ""}" title="${dim ? esc(why) : ""}">${ruleBlock(e, badge)}</div>`;
+      }).join("");
+    }
+  }
+  if (!dets.length) html += `<div class="sub" style="margin-top:10px">Select detachments above to see their rules and enhancements.</div>`;
+  $("rules").innerHTML = html;
+}
+
+function stratBlock(s, words) {
+  const fits = eligibleFor(s.target_match, words);
+  const dim = state.dimStrats && fits === false;
+  const turn = {your: "Your turn", opponent: "Opponent's turn", either: "Either turn"}[s.turn] || s.turn;
+  return `<div class="strat ${dim ? "dim" : ""}" title="${dim ? "This datasheet probably cannot be targeted (keyword heuristic)" : ""}">
+    <div class="head" style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap">
+      <h4>${esc(s.name)}</h4><span class="cp">${s.cp}CP</span><span class="chip">${esc(turn)}</span>
+      ${(s.phases || []).map((p) => `<span class="chip">${esc(p)}</span>`).join("")}${fidelity(s)}</div>
+    <dl><dt>WHEN</dt><dd>${ruleText(s.when)}</dd><dt>TARGET</dt><dd>${ruleText(s.target)}</dd>
+      <dt>EFFECT</dt><dd>${ruleText(s.text)}</dd>${s.restrictions ? `<dt>RESTR.</dt><dd>${ruleText(s.restrictions)}</dd>` : ""}</dl>
+    ${encodingBlock(s)}</div>`;
+}
+
+function renderStrats() {
+  const ds = currentSheet();
+  const dets = state.dets.map((n) => state.data.detachments.find((d) => d.name === n)).filter(Boolean);
+  const words = ds ? sheetWords(ds, dets) : null;
+  let html = `<div class="dpbar"><h3 style="margin:0">Stratagems</h3><span>
+    <label class="opt" title="Also applies to enhancements"><input type="checkbox" id="dimstrats" ${state.dimStrats ? "checked" : ""}> dim if not usable</label>
+    <label class="opt"><input type="checkbox" id="showcore" ${state.showCore ? "checked" : ""}> core</label></span></div>`;
+  for (const d of dets) {
+    const strats = variants(d.stratagems);
+    html += `<h3>${esc(d.name)}</h3>` + (strats.map((s) => stratBlock(s, words)).join("") || `<div class="sub">No stratagems.</div>`);
+  }
+  if (state.showCore) html += `<h3>Core</h3>` + DB.core_stratagems.map((s) => stratBlock(s, words)).join("");
+  if (!dets.length && !state.showCore) html += `<div class="sub" style="margin-top:10px">Select detachments to see their stratagems.</div>`;
+  $("strats").innerHTML = html;
+}
+
+function renderAll() {
+  renderHeader();
+  renderList();
+  renderDetachments();
+  renderSheet();
+  renderRules();
+  renderStrats();
+  writeHash();
+}
+
+// ------------------------------------------------------------------ events
+$("faction").addEventListener("change", (e) => {
+  const fk = e.target.value;
+  state.sheet = null;
+  setView(fk, factions[fk].views[0].key);
+});
+$("subfaction").addEventListener("change", (e) => setView(state.faction, e.target.value));
+$("search").addEventListener("input", renderList);
+$("sheetlist").addEventListener("click", (e) => {
+  const li = e.target.closest("li[data-name]");
+  if (!li) return;
+  state.sheet = li.dataset.name;  // detachment selection is kept while the view is unchanged
+  renderList(); renderDetachments(); renderSheet(); renderRules(); renderStrats(); writeHash();
+  window.scrollTo({top: 0});
+});
+$("detpanel").addEventListener("click", (e) => {
+  if (e.target.id === "cleardets") { state.dets = []; }
+  else {
+    const el = e.target.closest("[data-det]");
+    if (!el) return;
+    const name = el.dataset.det;
+    const det = state.data.detachments.find((d) => d.name === name);
+    if (state.dets.includes(name)) state.dets = state.dets.filter((n) => n !== name);
+    else if (canAdd(det)) state.dets.push(name);
+    else return;
+  }
+  renderList(); renderDetachments(); renderSheet(); renderRules(); renderStrats(); writeHash();
+});
+$("strats").addEventListener("change", (e) => {
+  if (e.target.id === "showcore") state.showCore = e.target.checked;
+  if (e.target.id === "dimstrats") state.dimStrats = e.target.checked;
+  renderStrats();
+  renderRules();
+});
+
+if (!readHash()) {
+  const first = Object.keys(factions)[0];
+  setView(first, factions[first].views[0].key);
+}
+</script>
+</body>
+</html>

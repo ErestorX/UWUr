@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "uwur"
+version = "0.11.0"
+description = "Warhammer 40,000 (11th edition) rules engine: datasheets, encoded rules, mathhammer, list matchups"
+readme = "docs/api.md"
+requires-python = ">=3.10"
+dependencies = [
+    "cryptography>=42",  # the database ships encrypted (uwur/sealed.py)
+    "numpy>=1.26",       # the vectorised simulation (uwur/engine/vsim.py)
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["uwur"]
+
+[tool.hatch.build.targets.wheel.force-include]
+# the database ships encrypted inside the package (uwur.db.default_root opens uwur/_db.enc with
+# the key from uwur.key / $UWUR_KEY); the plain UWUr_db folder is never published
+"UWUr_db.enc" = "uwur/_db.enc"
+
+[tool.hatch.build.targets.sdist]
+include = ["uwur", "UWUr_db.enc", "docs"]

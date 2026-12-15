@@ -1,0 +1,4 @@
+# encrypted database bundle: binary, never convert line endings
+*.enc binary
+# git hooks run with sh: keep LF line endings
+tools/hooks/* text eol=lf
