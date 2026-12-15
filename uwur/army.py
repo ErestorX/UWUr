@@ -140,7 +140,7 @@ class Unit:
 
 def build_unit(ds: Datasheet, counts: dict[str, int] | None = None,
                wargear: dict[str, list[str]] | None = None,
-               army_rules: list[Rule] = (), keyword_choice: str | None = None) -> Unit:
+               army_rules: list[Rule] = (), keyword_choice: str | None = None, bounded: bool = True) -> Unit:
     """Instantiate a unit from a datasheet.
 
     counts:  model type name -> number of models (defaults to composition minimum)
@@ -150,6 +150,7 @@ def build_unit(ds: Datasheet, counts: dict[str, int] | None = None,
     army_rules: Faction rules, included when named in ds.army_rules.
     keyword_choice: one of ds.keyword_choices (default: the one whose wargear is already given,
              else the first); every model gets that keyword and its additional wargear.
+    bounded: check the counts against the composition (not for the halves of a split unit).
     """
     counts = counts or {}
     wargear = wargear or {}
@@ -165,7 +166,7 @@ def build_unit(ds: Datasheet, counts: dict[str, int] | None = None,
         mt = ds.model_type(line.model)
         n = counts.get(line.model, line.min)
         lo, hi = bounds[line.model]
-        if not lo <= n <= hi:
+        if bounded and not lo <= n <= hi:
             raise ValueError(f"{ds.name}: {n} x {line.model} outside {lo}-{hi}")
         for i in range(n):
             names = wargear.get(f"{line.model}#{i}", wargear.get(line.model, line.wargear))

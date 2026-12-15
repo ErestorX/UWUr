@@ -59,13 +59,38 @@ All are dataclasses with `to_dict()` / `from_dict()` (JSON, defaults omitted).
 
 | Spec | Fields |
 |---|---|
-| `UnitSpec` | `datasheet`, `counts` (model type -> number), `wargear` (model type or `"Model#i"` -> weapon/wargear names), `keyword_choice`, `enhancement`, `attached` (Leader/support `UnitSpec`s), `label`, `copy` (which unit of its datasheet it is in the list, for stepped points; `army.side(i)` fills it) |
+| `UnitSpec` | `datasheet`, `counts` (model type -> number), `wargear` (model type or `"Model#i"` -> weapon/wargear names), `keyword_choice`, `enhancement`, `attached` (Leader/support `UnitSpec`s), `label`, `copy` (which unit of its datasheet it is in the list, for stepped points; `army.side(i)` fills it), `split` (`UnitSplit`: set on the two units `engine.split` makes) |
 | `ArmyList` | `view` (faction folder, e.g. `"space_marines/blood_angels"`), `detachments`, `units`, `name`, `selections` (army-wide rule choices), `points`, `warnings`, `force_disposition`, `support` (`Support`s lent to its units in every matchup) |
 | `Side` | one unit in its army context: `view`, `unit`, `detachments`, `stratagems` used, `selections` and `activated` (this side's own choices and optional rules, see below), `support` (units of its army lending it their rules), `extra_effects` (ad-hoc effects in the DSL). `army.side(i, selections=..., support=[j, k])` or `Side.of("orks", "Boyz", counts=...)` |
 | `Support` | a unit of the army not in the fight that lends it its rules: `unit`, `activated` / `selections` (its own optional rules and choices), `distance` (inches to the supported unit; `None` = within any aura range), `rules` (the rules it lends; `None` = all), `supports` (in `ArmyList.support`: the list's units it supports; `None` = all others) |
 | `Conditions` | `phase` (`"shooting"`/`"fight"`), `distance` (inches; `None` = in range, no half-range bonus), `flags`, `activated` (optional rules used), `selections`, `stats`, `allocation` (defender's model order: bodyguard groups, then characters, by model type or model name), `precision_target` (the CHARACTER model, or model type, [PRECISION] attacks go to first), `pool_order` (attack pools' resolution order, by pool `id`), `roll_mod_cap`, `fish_for_crits`, `use_lethal_hits` |
 
 Views are listed by `engine.factions()`.
+
+### Splitting units
+
+In the Declare Battle Formations step some units can be split in two: by a rule of their own
+datasheet (Combat Squads, Old Greymanes: two halves; Let Loose the Wolves: the Headtakers and the
+Hunting Wolves; Taktikal Know-wotz: two units of 5) or by a TRANSPORT of the list, one unit per
+transport (Venom: KABALITE WARRIORS, HAND OF THE ARCHON or WYCHES; Ynnari Venom, Kapricus Carrier,
+Sagitaur, Immolator, Sisters of Battle Immolator). A unit is split once at most.
+
+```python
+for o in engine.split_options(army):      # SplitOption: unit (index), rule, transport, parts
+    print(o.unit, o.rule, [p.name for p in o.parts])
+split = engine.split(army, {0: "Venom", 3: "Combat Squads"})   # a new ArmyList
+engine.matrix(split, enemy)               # the two units are ordinary units of the list
+```
+
+`engine.split` replaces each chosen unit, in place, by its two units ("Kabalite Warriors (1/2)",
+"Kabalite Warriors (2/2)"); `Support.supports` indices follow. Halves are as equal as possible (the
+first unit takes the extra model) and keep the special models together: models with the same type
+and wargear form a group, the rarest groups go to the first unit, the most common loadout fills the
+rest of it and makes up the second. Attached Leader / support units and the enhancement go with the
+first unit. Each unit's counts can be under the datasheet's minimum, its starting strength is its
+own models, and the unit's points are shared by model count (both stay the same copy of the
+datasheet for stepped points). Not modelled: which unit keeps an ability the rule gives to one of
+them (Kommandos' Bomb Squig / Found 'Em!, the Cherub) and which starts embarked in the transport.
 
 ## Rules browser
 

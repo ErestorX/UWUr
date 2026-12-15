@@ -62,7 +62,8 @@ def item_points(ds: Datasheet, unit: Unit) -> int:
 
 def _component(f: Faction, spec: UnitSpec, notes: list[str], detachments: list[str] = ()) -> tuple[Unit, Datasheet, int]:
     ds = sheet(f, spec.datasheet)
-    counts = ds.clamp_counts(spec.counts)
+    # one of the two halves of a split unit: its own counts, under the composition's minimum
+    counts = {ln.model: (spec.counts or {}).get(ln.model, 0) for ln in ds.composition} if spec.split         else ds.clamp_counts(spec.counts)
     known = {w.name for w in ds.weapons} | {r.name for r in ds.wargear_abilities}
     wargear = {}
     for key, names in (spec.wargear or {}).items():
@@ -70,16 +71,23 @@ def _component(f: Faction, spec: UnitSpec, notes: list[str], detachments: list[s
         if len(kept) != len(names):
             notes.append(f"{ds.name}: ignored unknown wargear {sorted(set(names) - known)}")
         wargear[key] = kept
-    unit = build_unit(ds, counts, wargear or None, army_rules=f.army_rules, keyword_choice=spec.keyword_choice)
+    unit = build_unit(ds, counts, wargear or None, army_rules=f.army_rules, keyword_choice=spec.keyword_choice,
+                      bounded=not spec.split)
     extra = {k.upper() for d in detachments for k in ds.detachment_keywords.get(d, [])}
     if extra:  # e.g. SHADOW LEGION in the Shadow Legion detachment
         for m in unit.models:
             m.keywords = m.keywords | extra
     copy = spec.copy or 1
-    row = points_row(ds, ds.starting_models(counts), counts, copy)
+    whole = ds.clamp_counts(spec.split.whole) if spec.split else counts
+    row = points_row(ds, ds.starting_models(whole), whole, copy)
     if row and row.tier and not row.covers(1):  # a later copy's stepped cost
         notes.append(f"{ds.name}: {_ordinal(copy)} copy, {row.points} pts ({row.tier})")
-    return unit, ds, (row.points if row else 0) + item_points(ds, unit)
+    cost = row.points if row else 0
+    if spec.split:  # the unit's cost shared by model count, the first unit rounding down
+        n, mine = ds.starting_models(whole), len(unit.models)
+        first = cost * (mine if spec.split.part == 1 else n - mine) // n
+        cost = first if spec.split.part == 1 else cost - first
+    return unit, ds, cost + item_points(ds, unit)
 
 
 def grant_army_rules(unit: Unit, f: Faction, sources: list[Rule], selections: dict | None = None) -> None:

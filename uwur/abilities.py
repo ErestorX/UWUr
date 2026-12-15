@@ -1,7 +1,7 @@
 """Weapon abilities (24.xx, shown in [BRACKETS]) and core unit/model abilities.
 
 Weapon abilities may be restricted to targets with given keywords, e.g.
-[LETHAL HITS: VEHICLE] or [SUSTAINED HITS 1: INFANTRY/BEASTS] (24.01): that restriction is
+[LETHAL HITS: VEHICLE] or [SUSTAINED HITS 1: INFANTRY/BEAST] (24.01): that restriction is
 the `keywords` field shared by every weapon ability.
 
 Abilities only *describe* the rule; their mechanics live in uwur.engine.

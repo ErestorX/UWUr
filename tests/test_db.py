@@ -94,6 +94,20 @@ class WholeDatabase(unittest.TestCase):
         unit = build_unit(ds, army_rules=da.army_rules)
         self.assertIn("DEATHWING", unit.keywords)
 
+    def test_unit_type_keywords(self):
+        # BEAST, never the plural some pages print (Kroot Hounds, Canoptek Wraiths, Hunting Wolf)
+        for folder in self.db.folders():
+            for ds in self.db.faction(folder).datasheets:
+                kws = {*ds.keywords, *(k for m in ds.models for k in (m.keywords or []))}
+                self.assertNotIn("BEASTS", kws, ds.name)
+        # a unit type printed only per model: the unit has its models' keywords
+        sw = self.db.faction("space_marines/space_wolves")
+        headtakers = next(d for d in sw.datasheets if d.name == "Wolf Guard Headtakers")
+        self.assertEqual(headtakers.keywords, ["IMPERIUM", "INFANTRY", "TACTICUS", "BEAST"])
+        self.assertEqual({m.name: m.keywords for m in headtakers.models},
+                         {"Wolf Guard Headtaker": ["IMPERIUM", "INFANTRY", "TACTICUS"],
+                          "Hunting Wolf": ["IMPERIUM", "BEAST"]})
+
 
 if __name__ == "__main__":
     unittest.main()

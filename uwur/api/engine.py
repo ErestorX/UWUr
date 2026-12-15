@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ..db import Database, default_root
 from ..model import Detachment, Enhancement, Faction, Stratagem
-from . import allocation, catalog, duel as duels, lists, matrix as matrices, support
+from . import allocation, catalog, duel as duels, lists, matrix as matrices, split as splits, support
 from .build import ApiError, BuiltSide, build_side, sheet, stratagem_pool
 from .specs import ArmyList, Conditions, Side
 
@@ -164,6 +164,17 @@ class Engine:
 
     def load_newrecruit(self, url: str, cache_dir: str | Path | None = None) -> ArmyList:
         return lists.load_newrecruit(self, url, cache_dir)
+
+    @_locked
+    def split_options(self, army: ArmyList) -> list[splits.SplitOption]:
+        """The list's units that can be split in two (Combat Squads, Let Loose the Wolves, or a
+        TRANSPORT of the list such as a Venom), each with the two units it would make."""
+        return splits.options(self, army)
+
+    @_locked
+    def split(self, army: ArmyList, choices: dict[int, str]) -> ArmyList:
+        """The list with the chosen units (index -> SplitOption.rule) replaced by their two units."""
+        return splits.split(self, army, choices)
 
     @_locked
     def validate(self, army: ArmyList) -> lists.ListReport:

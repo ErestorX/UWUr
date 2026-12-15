@@ -16,9 +16,11 @@ from .duel import DuelResult
 from .engine import Engine
 from .lists import ListReport, UnitReport
 from .matrix import Cell, Matrix
-from .specs import ArmyList, Conditions, Side, Support, UnitSpec
+from .specs import ArmyList, Conditions, Side, Support, UnitSpec, UnitSplit
+from .split import SplitOption
 from .support import LentRule, SupportOption
 
 __all__ = ["Engine", "ArmyList", "UnitSpec", "Side", "Support", "Conditions", "DuelResult", "Matrix", "Cell", "Plan",
            "Assignment", "TargetOutcome", "SituationOptions", "Choice", "RuleInPlay", "WeaponChoice", "select_type",
-           "ListReport", "UnitReport", "BuiltSide", "ApiError", "SupportOption", "LentRule"]
+           "ListReport", "UnitReport", "BuiltSide", "ApiError", "SupportOption", "LentRule", "UnitSplit",
+           "SplitOption"]

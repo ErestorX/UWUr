@@ -20,6 +20,25 @@ def _to_dict(obj) -> dict:
 
 
 @dataclass
+class UnitSplit:
+    """One of the two units a unit was split into in the Declare Battle Formations step
+    (Engine.split): the rule that split it ("Combat Squads", or the TRANSPORT, "Venom"), which of
+    the two it is (1 carries the attached units) and the model counts of the unit before the split
+    (its points are shared between the two by model count)."""
+
+    rule: str
+    part: int
+    whole: dict[str, int] = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return _to_dict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "UnitSplit":
+        return cls(**d)
+
+
+@dataclass
 class UnitSpec:
     """One unit of a list: a datasheet, its models and wargear, plus attached Leader/support units.
 
@@ -29,7 +48,8 @@ class UnitSpec:
     enhancement: enhancement carried by this datasheet's CHARACTER model (or the unit, UPGRADE)
     attached: Leader / support units joined to this one (bodyguard first, attached after)
     copy:    which unit of its datasheet this is in the list (2 for the 2nd...), for stepped
-             points ("1st-2nd units" / "3rd+ units"); None = the 1st. ArmyList.side fills it."""
+             points ("1st-2nd units" / "3rd+ units"); None = the 1st. ArmyList.side fills it.
+    split:   set on the units Engine.split makes: their counts may be under the datasheet's minimum"""
 
     datasheet: str
     counts: dict[str, int] | None = None
@@ -39,10 +59,14 @@ class UnitSpec:
     attached: list["UnitSpec"] = field(default_factory=list)
     label: str | None = None  # display name in the app (default: "Leader + Bodyguard")
     copy: int | None = None
+    split: UnitSplit | None = None
 
     @property
     def name(self) -> str:
-        return self.label or " + ".join([a.datasheet for a in self.attached] + [self.datasheet])
+        part = f" ({self.split.part}/2)" if self.split else ""
+        if self.label:
+            return self.label + part
+        return " + ".join([a.datasheet for a in self.attached] + [self.datasheet + part])
 
     def to_dict(self) -> dict:
         return _to_dict(self)
@@ -51,6 +75,8 @@ class UnitSpec:
     def from_dict(cls, d: dict) -> "UnitSpec":
         d = dict(d)
         d["attached"] = [cls.from_dict(a) for a in d.get("attached") or []]
+        if d.get("split"):
+            d["split"] = UnitSplit.from_dict(d["split"])
         return cls(**d)
 
 
@@ -127,12 +153,13 @@ class ArmyList:
     def _numbered(self, index: int) -> UnitSpec:
         """The list's index-th unit with the copy number of it and of its attached units: their
         place among the list's units of the same datasheet, attached ones included, in list order
-        (bodyguard, then its attached units)."""
+        (bodyguard, then its attached units). The second unit of a split one is the same copy."""
         seen: dict[str, int] = {}
         for i, spec in enumerate(self.units):
             copies = []
             for part in [spec, *spec.attached]:
-                seen[part.datasheet] = seen.get(part.datasheet, 0) + 1
+                if not (part.split and part.split.part > 1):
+                    seen[part.datasheet] = seen.get(part.datasheet, 0) + 1
                 copies.append(seen[part.datasheet] if seen[part.datasheet] > 1 else None)
             if i == index:
                 return replace(spec, copy=copies[0],
