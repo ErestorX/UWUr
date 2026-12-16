@@ -291,10 +291,25 @@ def situation_options(att: BuiltSide, dfn: BuiltSide, phase: str, managed: set[s
         return who not in own or state not in managed or state in own[who]
 
     out = SituationOptions()
+    out.stratagems = {k: [s.name for s in pools[k] if stratagem_allowed(s, k, phase, turn=turn)
+                          and stratagem_targets(s, sides[k]) is not False] for k in ROLES}
     for k in ROLES:
         rules = in_play[k]
-        tested = _tested_states(rules, k)
+        # the stratagems the side may use count too: an option or a board state only one of them
+        # tests (Gene-Wrought Might: "if attacker.doctrine.assault") is offered without it being used
+        have = {r.name for r in rules}
+        usable = [s for s in pools[k] if s.name in out.stratagems[k] and s.name not in have]
+        tested = _tested_states(rules + usable, k)
         optional, choices = out.optional[k], out.choices[k]
+        for st in usable:
+            for e in st.effects:
+                if relevant(e, k):
+                    for c in walk(e.condition):
+                        if isinstance(c, Flag) and not c.name.startswith("used.") and not DERIVED.search(c.name) \
+                                and offered(c.name):
+                            sources = out.flags.setdefault(c.name, [])
+                            if st.name not in sources:
+                                sources.append(st.name)
         for rule in rules:
             if rule.optional and rule_relevant(rule, k) and rule.name not in optional:
                 optional.append(rule.name)
@@ -340,8 +355,6 @@ def situation_options(att: BuiltSide, dfn: BuiltSide, phase: str, managed: set[s
             ch.labels = sorted({m.type for m in unit.models})
     for f in STANDARD_FLAGS.get(phase, []):
         out.flags.setdefault(f, [])
-    out.stratagems = {k: [s.name for s in pools[k] if stratagem_allowed(s, k, phase, turn=turn)
-                          and stratagem_targets(s, sides[k]) is not False] for k in ROLES}
     out.resources = {k: resources(out.stratagems[k], out.optional[k], in_play[k], pools[k]) for k in ROLES}
     return out
 

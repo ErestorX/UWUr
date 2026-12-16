@@ -119,6 +119,16 @@ class Blocks(unittest.TestCase):
         bladeguard = self.engine.options(Side(SM, UnitSpec("Bladeguard Veteran Squad")), self.boyz, "fight")
         self.assertEqual(bladeguard.choices["attacker"]["Bladeguard"].scope, "unit")
 
+    def test_choices_tested_by_stratagems(self):
+        # Gene-Wrought Might ("if attacker.doctrine.assault") is offered: the Assault doctrine is too
+        bt = "space_marines/black_templars"
+        spec = UnitSpec("Sword Brethren Squad", attached=[UnitSpec("Castellan")])
+        side = Side(bt, spec, detachments=["Vow-sworn Crusaders", "Assault Brethren"])
+        o = self.engine.options(side, self.boyz, "fight")
+        self.assertIn("Gene-Wrought Might", o.stratagems["attacker"])
+        self.assertEqual(o.choices["attacker"]["Combat Doctrines"].labels, ["assault", "devastator"])
+        self.assertIn("Gene-Wrought Might", o.flags["attacker.doctrine.assault"])
+
     def test_profile(self):
         p = self.engine.profile(Side.of(SM, "Terminator Squad"))
         self.assertEqual({(b.Sv, b.InSv, b.T) for b in p.bodies}, {(2, 4, 6)})
