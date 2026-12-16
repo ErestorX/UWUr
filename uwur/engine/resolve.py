@@ -289,6 +289,7 @@ class ResolvedAttack:
     range: int | None = None  # ranged attacks: the weapon's Range after modifiers (None: melee)
     cannot_target: str | None = None  # why this attack cannot be made at the target (engaged units)
     close_quarters: bool = False  # a [CLOSE-QUARTERS] weapon (printed or granted): 24.07 weapon choice
+    extra_attacks: bool = False  # an [EXTRA ATTACKS] weapon (24.11): used besides the one melee weapon chosen
 
     def _crit(self, stat: str, crit_hit: bool, crit_wound: bool) -> list[Characteristic]:
         out = []
@@ -800,6 +801,7 @@ def resolve_attack(attacker: Unit, model: ModelInstance, weapon: WeaponProfile, 
         damage_reroll=_reroll(off, "damage") in ("failed", "all"),
         t_mods=target_t_mods(target, attacker, weapon, sit, ctx),
         range=rng, cannot_target=cannot_target, close_quarters=has(ab.CloseQuarters),
+        extra_attacks=has(ab.ExtraAttacks),
     )
 
 

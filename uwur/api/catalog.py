@@ -112,6 +112,9 @@ class WeaponChoice:
     default: str | None
     close_quarters: bool = False
     hunter: dict[str, str] = field(default_factory=dict)
+    # melee weapons a model carrying this one must choose between (making attacks, step 1: one
+    # melee weapon, plus the [EXTRA ATTACKS] ones): show them as one choice; the duel uses the best
+    alternatives: list[str] = field(default_factory=list)
 
     def arg(self, profile: str | None = None) -> str:
         """Matchup weapon argument ("Weapon" or "Weapon:Profile")."""
@@ -456,16 +459,40 @@ def situation_options(att: BuiltSide, dfn: BuiltSide, phase: str, managed: set[s
                             choice_window(rule)))
                         if n[7:] not in ch.labels:
                             ch.labels.append(n[7:])
+    rule_of = {(k, r.name): r for k in ROLES for r in in_play[k]}
     for ch in (c for k in ROLES for c in out.choices[k].values()):  # weapon / model: the owner's
         unit = sides[ch.side].unit
         if ch.kind == "weapon":
             ch.labels = sorted({w.name for m in unit.models for w in m.weapons})
         elif ch.kind == "model":
-            ch.labels = sorted({m.type for m in unit.models})
+            ch.labels = sorted({m.type for m in model_candidates(rule_of[ch.side, ch.rule], unit)})
     for f in STANDARD_FLAGS.get(phase, []):
         out.flags.setdefault(f, [])
     out.resources = {k: resources(out.stratagems[k], out.optional[k], in_play[k], pools[k]) for k in ROLES}
     return out
+
+
+def model_candidates(rule: Rule, unit) -> list:
+    """The living models a rule's "select one model" can pick: those its effect's model
+    conditions allow (Epic Challenge: a CHARACTER model)."""
+    needs = [c.keywords for e in rule.effects if e.select == "model" for c in walk(e.condition)
+             if isinstance(c, ModelHas)]
+    return [m for m in unit.alive if all(matches(k, m.keywords) for k in needs)]
+
+
+def default_model(rule: Rule, unit, phase: str) -> str | None:
+    """The model a "select one model" rule goes to when none is chosen: the only one it can pick,
+    else the one making the most attacks in the phase (the most to gain from [Precision] and the
+    like)."""
+    found = model_candidates(rule, unit)
+    if not found:
+        return None
+    melee = phase == "fight"
+
+    def attacks(m) -> float:
+        return sum(max((p.A.mean() for p in w.profiles if p.is_melee == melee), default=0) for w in m.weapons)
+
+    return max(found, key=attacks).name
 
 
 # --------------------------------------------------------------------------- eligibility
@@ -515,6 +542,12 @@ def weapons(built: BuiltSide, phase: str) -> list[WeaponChoice]:
             cq = not melee and any(isinstance(a, ab.CloseQuarters) for p in profiles for a in p.abilities)
             found[w.name] = WeaponChoice(w.name, 1, [p.name for p in profiles], melee, profiles[0].name, cq,
                                          {p.name: p.hunter for p in profiles if p.hunter})
+    if melee:
+        for m in built.unit.alive:
+            chosen = [w.name for w in m.weapons if w.name in found and not any(
+                p.has(ab.ExtraAttacks) for p in w.profiles if p.is_melee)]
+            for n in chosen:
+                found[n].alternatives += [o for o in chosen if o != n and o not in found[n].alternatives]
     return list(found.values())
 
 

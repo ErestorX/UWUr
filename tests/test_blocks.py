@@ -3,6 +3,7 @@ through the battle (UnitState), several attacks into one unit (Engine.sequence),
 (Conditions.turn), what a side can spend (resources), how far a choice reaches (Choice.scope /
 window), what a unit is like (Engine.profile) and charge odds (Engine.charge)."""
 import unittest
+from dataclasses import replace
 
 from uwur.api import ApiError, Attack, Conditions, Engine, Side, UnitSpec, UnitState
 from uwur.api.profile import _p_roll
@@ -162,6 +163,46 @@ class Blocks(unittest.TestCase):
         ba = Side("space_marines/blood_angels", UnitSpec("Assault Intercessor Squad"), detachments=["Angelic Inheritors"])
         res = {r.name: r.lasts for r in self.engine.options(ba, self.boyz, "fight").resources["attacker"]}
         self.assertEqual((res["Instant of Grace"], res["Focused Fury"]), ("command", "phase"))
+
+    def test_one_melee_weapon(self):
+        # Lucius carries two melee weapons, neither [EXTRA ATTACKS]: he fights with one, the best
+        lucius = Side.of("emperors_children", "Lucius the Eternal")
+        alts = {w.name: w.alternatives for w in self.engine.weapons(lucius, "fight")}
+        self.assertEqual(alts, {"Blade of the Laer": ["Lash of Torment"], "Lash of Torment": ["Blade of the Laer"]})
+        fight = Conditions(phase="fight")
+        r = self.engine.duel(lucius, self.boyz, fight)
+        self.assertEqual(len(r.pools), 1)
+        best = r.pools[0]["weapon"]
+        other = next(n for n in alts if n != best)
+        self.assertGreaterEqual(r.expected["total"], self.engine.duel(lucius, self.boyz, fight, weapons=[other]).expected["total"])
+        self.assertEqual([p["weapon"] for p in self.engine.duel(lucius, self.boyz, fight, weapons=[other]).pools], [other])
+        # Fulgrim: his blades and his [EXTRA ATTACKS] tail
+        fulgrim = self.engine.duel(Side.of("emperors_children", "Fulgrim"), self.boyz, fight)
+        self.assertEqual(len(fulgrim.pools), 2)
+
+    def test_command_reroll_and_epic_challenge(self):
+        fight = Conditions(phase="fight")
+        fulgrim = Side.of("emperors_children", "Fulgrim")
+        guard = Side.of("adeptus_custodes", "Allarus Custodians", counts={"Allarus Custodians": 3},
+                        attached=[UnitSpec("Shield-captain In Allarus Terminator Armour")])
+        plain = self.engine.duel(fulgrim, guard, fight, trials=4000)
+        saved = self.engine.duel(fulgrim, replace(guard, stratagems=["Command Re-Roll"],
+                                                  selections={"Command Re-Roll": "save"}), fight, trials=4000)
+        self.assertLess(saved.sim["mean_wounds"], plain.sim["mean_wounds"])
+        self.assertIn("save", self.engine.options(fulgrim, replace(guard, stratagems=["Command Re-Roll"]),
+                                                  "fight").choices["defender"]["Command Re-Roll"].labels)
+        # one die for the whole unit: one pool keeps it
+        rerolled = self.engine.duel(replace(guard, stratagems=["Command Re-Roll"], selections={"Command Re-Roll": "hit"}),
+                                    fulgrim, fight)
+        self.assertEqual(sorted(p["hit_reroll"] or "" for p in rerolled.pools), ["", "one"])
+        # Epic Challenge with no model chosen: Fulgrim, the only CHARACTER
+        challenged = self.engine.duel(replace(fulgrim, stratagems=["Epic Challenge"]), guard, fight, trials=4000)
+        captain = "Shield-captain In Allarus Terminator Armour"
+        self.assertLess(challenged.sim["alive"][captain], plain.sim["alive"][captain] - 0.3)
+        lucius = Side.of("emperors_children", "Flawless Blades", attached=[UnitSpec("Lucius the Eternal")],
+                         stratagems=["Epic Challenge"])
+        self.assertEqual(self.engine.options(lucius, guard, "fight").choices["attacker"]["Epic Challenge"].labels,
+                         ["Lucius the Eternal"])
 
     def test_profile(self):
         p = self.engine.profile(Side.of(SM, "Terminator Squad"))

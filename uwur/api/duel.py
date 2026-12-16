@@ -7,7 +7,8 @@ from ..engine.analytic import expected as pool_expected
 from ..engine.simulate import allocation_groups, precision_pick
 from ..model import hunts
 from .build import ApiError, BuiltSide
-from .catalog import WeaponChoice, profile_suffix, weapons as unit_weapons
+from ..engine.resolve import unit_rule_list
+from .catalog import WeaponChoice, default_model, profile_suffix, weapons as unit_weapons
 from .specs import Conditions, Side
 from .support import Lent
 
@@ -22,6 +23,15 @@ def situation(cond: Conditions, att: BuiltSide, dfn: BuiltSide, attacker: Side |
     empty = Lent()
     side_selections = {k: {**(s.selections if s else {}), **lent.get(k, empty).selections} for k, s in sides.items()}
     side_activated = {k: set(s.activated if s else ()) | lent.get(k, empty).activated for k, s in sides.items()}
+    # a "select one model" rule with no model chosen goes to a default one (Epic Challenge's CHARACTER)
+    for k, built, extra in (("attacker", att, lent.get("attacker", empty).rules),
+                            ("defender", dfn, lent.get("defender", empty).rules)):
+        for rule in unit_rule_list(built.unit, built.rules + extra):
+            if any(e.select == "model" for e in rule.effects) and rule.name not in side_selections[k] \
+                    and rule.name not in cond.selections:
+                pick = default_model(rule, built.unit, cond.phase)
+                if pick:
+                    side_selections[k][rule.name] = pick
     return Situation(
         phase=cond.phase, flags=set(cond.flags), distance=cond.distance,
         attacker_rules=att.rules + lent.get("attacker", empty).rules,
@@ -164,12 +174,30 @@ def best_weapons(att: BuiltSide, dfn: BuiltSide, sit: Situation) -> list[str]:
             continue
         best, best_dmg = w.arg(profiles[0]), -1.0
         for p in profiles:
-            e = Matchup(att.unit, dfn.unit, [w.arg(p)], sit).expected()
-            dmg = e.total if e else 0.0
+            dmg = _damage(att, dfn, sit, w.arg(p))
             if dmg > best_dmg:
                 best, best_dmg = w.arg(p), dmg
         out.append(best)
-    return out
+    return best_first(att, dfn, sit, out, choices)
+
+
+def _damage(att: BuiltSide, dfn: BuiltSide, sit: Situation, weapon: str) -> float:
+    e = Matchup(att.unit, dfn.unit, [weapon], sit).expected()
+    return e.total if e else 0.0
+
+
+def best_first(att: BuiltSide, dfn: BuiltSide, sit: Situation, weapons: list[str],
+               choices: list[WeaponChoice]) -> list[str]:
+    """The selected weapons with the melee weapons a model must choose between
+    (WeaponChoice.alternatives) ordered best first (expected damage per model carrying it): the
+    engine has each model fight with the first of them it carries."""
+    by_name = {w.name: w for w in choices}
+    alt = [s for s in weapons if (w := by_name.get(s.partition(":")[0])) and w.alternatives]
+    if len(alt) < 2:
+        return weapons
+    score = {s: _damage(att, dfn, sit, s) / max(by_name[s.partition(":")[0]].count, 1) for s in alt}
+    ranked = iter(sorted(alt, key=lambda s: -score[s]))
+    return [next(ranked) if s in score else s for s in weapons]
 
 
 def hunting(choices: list[WeaponChoice], weapons: list[str], keywords) -> list[str]:
@@ -197,10 +225,12 @@ def hunting(choices: list[WeaponChoice], weapons: list[str], keywords) -> list[s
 
 def chosen_weapons(att: BuiltSide, dfn: BuiltSide, sit: Situation, weapons: list[str] | None) -> list[str]:
     """The weapons a matchup uses: best_weapons for None, else the named ones with their Hunter
-    profiles applied."""
+    profiles applied; a model carrying several of the melee weapons named fights with the best of
+    them against this target (best_first)."""
     if weapons is None:
         return best_weapons(att, dfn, sit)
-    return hunting(unit_weapons(att, sit.phase), weapons, dfn.unit.keywords)
+    choices = unit_weapons(att, sit.phase)
+    return best_first(att, dfn, sit, hunting(choices, weapons, dfn.unit.keywords), choices)
 
 
 def defender_info(dfn: BuiltSide, sit: Situation, pools) -> dict:
