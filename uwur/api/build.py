@@ -2,7 +2,7 @@
 army rules granted by detachments, and the side's situation rules (detachment rules, stratagems)."""
 from dataclasses import dataclass, field
 
-from ..army import Unit, attach_all, build_unit
+from ..army import Unit, apply_static_keywords, attach_all, build_unit
 from ..db import Database
 from ..keywords import keyword_set
 from ..model import Datasheet, Detachment, Enhancement, Faction, PointsCost, Rule, Stratagem
@@ -187,5 +187,6 @@ def build_side(db: Database, f: Faction, side: Side, selections: dict | None = N
     missing = wanted_strats - {s.name for s in picked}
     if missing:
         notes.append(f"unknown stratagems ignored: {sorted(missing)}")
+    apply_static_keywords(unit, picked)  # "your unit has CHARACTER" (Instant of Grace)
     return BuiltSide(unit=unit, faction=f, rules=rules + picked, points=total, notes=notes,
                      datasheets=[ds for _, ds, _ in parts], enhancements=given, detachments=dets)

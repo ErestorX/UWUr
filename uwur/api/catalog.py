@@ -7,9 +7,11 @@ import re
 from dataclasses import dataclass, field, replace
 
 from .. import abilities as ab, eligibility
-from ..conditions import AllOf, AnyOf, Condition, Flag, Not
+from ..conditions import AllOf, AnyOf, AttackerHas, Condition, Flag, ModelHas, Not, OwnerHas
 from ..db import slug
-from ..effects import Effect, SetFlag
+from ..effects import Characteristic, Effect, GrantKeyword, Reroll, RollModifier, SetFlag
+from ..engine.resolve import ATTACK_ROLLS
+from ..keywords import keyword_set, matches
 from ..model import Enhancement, Faction, Rule, Stratagem
 from .build import BuiltSide
 
@@ -211,12 +213,66 @@ TURNS = ("attacker", "defender")
 def turn_allowed(st: Stratagem, role: str, phase: str, turn: str | None = None) -> bool:
     """Can the side in this role use the stratagem in this turn (Conditions.turn: whose turn it is;
     None: the Shooting phase is the attacker's, the Fight phase either player's)?"""
+    if lasting(st, phase) in ("battle_round", "battle"):
+        return True  # used in an earlier phase, its effect lasts into either player's turn
     if turn is None and phase == "shooting":
         turn = "attacker"
     if turn is None:
         return True
     mine = role == turn
     return not ((st.turn == "your" and not mine) or (st.turn == "opponent" and mine))
+
+
+PHASES = ("command", "movement", "shooting", "charge", "fight")
+LASTING = ("turn", "battle_round", "battle")
+
+
+def lasting(st: Stratagem, phase: str) -> str | None:
+    """A stratagem used in an earlier phase whose effect is still on in this one: its window
+    ("until the start of your next Command phase": "battle_round"), else None. "Until the end of
+    the turn" lasts to the later phases of the same turn."""
+    if not st.phases or phase in st.phases:
+        return None
+    window = choice_window(st)
+    if window not in LASTING:
+        return None
+    if window == "turn" and not (phase in PHASES and all(p in PHASES and PHASES.index(p) < PHASES.index(phase)
+                                                         for p in st.phases)):
+        return None
+    return window
+
+
+def _matters_later(st: Stratagem, role: str, rules: list[Rule], keywords: frozenset[str]) -> bool:
+    """A stratagem used in an earlier phase matters in this attack when it changes attacks itself,
+    or gives the unit a keyword one of its rules tests (Instant of Grace's CHARACTER with Angelic
+    Inheritors' Legacy of the Angel: "if attacker:CHARACTER")."""
+    if any(e.side != "self" and relevant(e, role) for e in st.effects):
+        return True
+    tested = _tested_states(rules, role)
+    mods = [m for e in st.effects if e.side == "self" for m in e.modifiers]
+    if any(_self_matters(m, tested) for m in mods):
+        return True
+    granted = keyword_set([m.keyword for m in mods if isinstance(m, GrantKeyword)])
+    if not granted - keywords:
+        return False
+    tests = (AttackerHas, OwnerHas, ModelHas)
+    return any(isinstance(c, tests) and matches(c.keywords, keywords | granted) != matches(c.keywords, keywords)
+               for r in rules for e in r.effects if relevant(e, role) for c in walk(e.condition))
+
+
+def _self_matters(m, tested: set[str]) -> bool:
+    """A `self` modifier the attacks read: a state a rule of the side tests (a Combat Doctrine), a
+    core ability (Feel No Pain), a characteristic other than M / OC / Ld, an attack roll; not
+    movement, charge or objective control. Keywords: see _matters_later."""
+    if isinstance(m, GrantKeyword):
+        return False
+    if isinstance(m, SetFlag):
+        return m.name in tested
+    if isinstance(m, Characteristic):
+        return m.stat not in ("M", "OC", "Ld", "detection")
+    if isinstance(m, (RollModifier, Reroll)):
+        return m.roll in ATTACK_ROLLS
+    return True
 
 
 def stratagem_allowed(st: Stratagem, role: str, phase: str, show_all: bool = False, turn: str | None = None) -> bool:
@@ -291,8 +347,10 @@ def situation_options(att: BuiltSide, dfn: BuiltSide, phase: str, managed: set[s
         return who not in own or state not in managed or state in own[who]
 
     out = SituationOptions()
-    out.stratagems = {k: [s.name for s in pools[k] if stratagem_allowed(s, k, phase, turn=turn)
-                          and stratagem_targets(s, sides[k]) is not False] for k in ROLES}
+    out.stratagems = {k: [s.name for s in pools[k] if stratagem_targets(s, sides[k]) is not False and (
+        stratagem_allowed(s, k, phase, turn=turn)
+        or (lasting(s, phase) and s.fidelity != "none" and turn_allowed(s, k, phase, turn)
+            and _matters_later(s, k, in_play[k], sides[k].unit.keywords)))] for k in ROLES}
     for k in ROLES:
         rules = in_play[k]
         # the stratagems the side may use count too: an option or a board state only one of them

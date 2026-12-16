@@ -129,6 +129,24 @@ class Blocks(unittest.TestCase):
         self.assertEqual(o.choices["attacker"]["Combat Doctrines"].labels, ["assault", "devastator"])
         self.assertIn("Gene-Wrought Might", o.flags["attacker.doctrine.assault"])
 
+    def test_lasting_stratagems(self):
+        # Instant of Grace (Command phase, until your next one): CHARACTER, so Legacy of the Angel's
+        # re-rolls of 1; offered in later phases and either turn, applied when used
+        ba = "space_marines/blood_angels"
+        side = Side(ba, UnitSpec("Assault Intercessor Squad"), detachments=["Angelic Inheritors"])
+        for phase, turn in (("shooting", None), ("fight", None), ("fight", "defender")):
+            self.assertIn("Instant of Grace", self.engine.options(side, self.boyz, phase, turn).stratagems["attacker"])
+        captain = Side(ba, UnitSpec("Captain"), detachments=["Angelic Inheritors"])  # already a CHARACTER
+        self.assertNotIn("Instant of Grace", self.engine.options(captain, self.boyz, "fight").stratagems["attacker"])
+        used = Side(ba, UnitSpec("Assault Intercessor Squad"), detachments=["Angelic Inheritors"],
+                    stratagems=["Instant of Grace"])
+        plain, graced = (self.engine.duel(s, self.boyz, Conditions(phase="fight")) for s in (side, used))
+        self.assertEqual({(p["hit_reroll"], p["wound_reroll"]) for p in graced.pools}, {("ones", "ones")})
+        self.assertGreater(graced.expected["total"], plain.expected["total"])
+        # a state set by a stratagem that the side's rules test: Adaptive Strategy's doctrines
+        gladius = Side(SM, UnitSpec("Intercessor Squad"), detachments=["Gladius Task Force"])
+        self.assertIn("Adaptive Strategy", self.engine.options(gladius, self.boyz).stratagems["attacker"])
+
     def test_profile(self):
         p = self.engine.profile(Side.of(SM, "Terminator Squad"))
         self.assertEqual({(b.Sv, b.InSv, b.T) for b in p.bodies}, {(2, 4, 6)})
