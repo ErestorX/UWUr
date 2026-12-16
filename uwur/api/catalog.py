@@ -61,7 +61,9 @@ class Resource:
     key: as the options name it ("strat:<name>", "rule:<name>"); limit: "phase" | "turn" |
     "battle_round" | "battle" (None: none); scope: "army" (one use per limit for the whole army) or
     "unit" (each unit its own); turn: "your" | "opponent" | "either"; usage: the rule's text for
-    it when it says more than `limit` and `scope` ("once per turn, twice per battle, per unit")."""
+    it when it says more than `limit` and `scope` ("once per turn, twice per battle, per unit");
+    lasts: how long one use's effect lasts (duration(): "attack", "phase", "turn", "command",
+    "battle", None), see covers()."""
     key: str
     name: str
     kind: str  # "stratagem" | "optional"
@@ -71,6 +73,7 @@ class Resource:
     phases: list[str] = field(default_factory=list)
     turn: str = "either"
     usage: str = ""
+    lasts: str | None = None
 
 
 @dataclass
@@ -213,7 +216,7 @@ TURNS = ("attacker", "defender")
 def turn_allowed(st: Stratagem, role: str, phase: str, turn: str | None = None) -> bool:
     """Can the side in this role use the stratagem in this turn (Conditions.turn: whose turn it is;
     None: the Shooting phase is the attacker's, the Fight phase either player's)?"""
-    if lasting(st, phase) in ("battle_round", "battle"):
+    if lasting(st, phase) in ("command", "battle"):
         return True  # used in an earlier phase, its effect lasts into either player's turn
     if turn is None and phase == "shooting":
         turn = "attacker"
@@ -224,22 +227,70 @@ def turn_allowed(st: Stratagem, role: str, phase: str, turn: str | None = None) 
 
 
 PHASES = ("command", "movement", "shooting", "charge", "fight")
-LASTING = ("turn", "battle_round", "battle")
+
+
+# how long an effect lasts, from the rule text: the first of these phrases in it
+DURATIONS = [(re.compile(p, re.I), d) for p, d in (
+    (r"until (?:that|the attacking|your|that enemy) (?:enemy )?unit has (?:attacked|finished making its attacks?"
+     r"|resolved all of its attacks?)|until there are no (?:wounds|hits) to resolve", "attack"),
+    (r"until the end of the phase", "phase"),
+    (r"until the end of (?:the|this) turn", "turn"),
+    (r"until the start of (?:your|the) next (?:command phase|turn)|until the end of the battle round"
+     r"|until the end of your opponent's next turn", "command"),
+    (r"until the end of the battle\b(?! round)|for the rest of the battle", "battle"))]
+ATTACK_PHASES = ("shooting", "fight")
+
+
+def duration(rule: Rule) -> str | None:
+    """How long one use of the rule's effect lasts: "attack" (one attacking unit's attacks: Armour
+    of Contempt, "until that enemy unit has attacked"), "phase", "turn", "command" (until the start
+    of its player's next Command phase: the rest of that turn and the opponent's turn), "battle";
+    None: instantaneous, or not about attacks (Command Re-Roll, a move). Read from the text; a
+    stratagem it says nothing for lasts its phase when it changes attacks in a Shooting or Fight
+    phase."""
+    found = [(m.start(), d) for p, d in DURATIONS for m in [p.search(rule.text or "")] if m]
+    if found:
+        return min(found)[1]
+    if isinstance(rule, Stratagem) and rule.effects and set(rule.phases) & set(ATTACK_PHASES):
+        return "phase"
+    return None
+
+
+def covers(lasts: "str | Resource | Rule | None", played_in: str, turn: str = "your") -> set[tuple[str, str]]:
+    """The (turn, phase) pairs with attacks (Shooting, Fight) that one use covers, played in phase
+    `played_in` of `turn` ("your": its player's own turn, "opponent"): Instant of Grace played in
+    your Command phase covers your Shooting and Fight phases and the opponent's next ones. "attack"
+    covers one attacking unit's attacks in that phase."""
+    if isinstance(lasts, Resource):
+        lasts = lasts.lasts
+    elif isinstance(lasts, Rule):
+        lasts = duration(lasts)
+    other = "opponent" if turn == "your" else "your"
+    start = PHASES.index(played_in) if played_in in PHASES else 0
+    rest = {(turn, p) for p in ATTACK_PHASES if PHASES.index(p) >= start}
+    if lasts in ("attack", "phase"):
+        return {(turn, played_in)} if played_in in ATTACK_PHASES else set()
+    if lasts == "turn":
+        return rest
+    if lasts == "command":  # the opponent's turn comes before its player's next Command phase
+        return rest | ({(other, p) for p in ATTACK_PHASES} if turn == "your" else set())
+    if lasts == "battle":
+        return {(t, p) for t in ("your", "opponent") for p in ATTACK_PHASES}
+    return set()
 
 
 def lasting(st: Stratagem, phase: str) -> str | None:
-    """A stratagem used in an earlier phase whose effect is still on in this one: its window
-    ("until the start of your next Command phase": "battle_round"), else None. "Until the end of
-    the turn" lasts to the later phases of the same turn."""
+    """A stratagem used in an earlier phase whose effect is still on in this one: "turn" (the later
+    phases of the same turn), "command" or "battle" (either turn), else None."""
     if not st.phases or phase in st.phases:
         return None
-    window = choice_window(st)
-    if window not in LASTING:
+    lasts = duration(st)
+    if lasts not in ("turn", "command", "battle"):
         return None
-    if window == "turn" and not (phase in PHASES and all(p in PHASES and PHASES.index(p) < PHASES.index(phase)
-                                                         for p in st.phases)):
+    if lasts == "turn" and not (phase in PHASES and all(p in PHASES and PHASES.index(p) < PHASES.index(phase)
+                                                        for p in st.phases)):
         return None
-    return window
+    return lasts
 
 
 def _matters_later(st: Stratagem, role: str, rules: list[Rule], keywords: frozenset[str]) -> bool:
@@ -319,14 +370,14 @@ def resources(names: list[str], optional: list[str], rules: list[Rule], pool: li
         st = by_name[name]
         limit, scope, more = usage_limit(st.usage) if st.usage else ("phase", "army", "")
         out.append(Resource(f"strat:{name}", name, "stratagem", st.cp or 0, limit, scope, list(st.phases),
-                            st.turn or "either", more))
+                            st.turn or "either", more, duration(st)))
     named = {r.name: r for r in rules} | {slug(r.name): r for r in rules}
     for name in optional:
         rule = named.get(name)
         if rule is None or not rule.usage:
             continue
         limit, scope, more = usage_limit(rule.usage)
-        out.append(Resource(f"rule:{rule.name}", rule.name, "optional", 0, limit, scope, usage=more))
+        out.append(Resource(f"rule:{rule.name}", rule.name, "optional", 0, limit, scope, usage=more, lasts=duration(rule)))
     return out
 
 

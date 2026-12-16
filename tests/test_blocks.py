@@ -147,6 +147,22 @@ class Blocks(unittest.TestCase):
         gladius = Side(SM, UnitSpec("Intercessor Squad"), detachments=["Gladius Task Force"])
         self.assertIn("Adaptive Strategy", self.engine.options(gladius, self.boyz).stratagems["attacker"])
 
+    def test_durations(self):
+        from uwur.api.catalog import covers, duration
+        pool = {s.name: s for v in ("space_marines/blood_angels", "space_marines/black_templars")
+                for s in self.engine.stratagems(v, [d.name for d in self.engine.detachments(v)])}
+        expect = {"Instant of Grace": "command", "Adaptive Strategy": "command", "Measured Strategist": "command",
+                  "Focused Fury": "phase", "Strike Now for Glory": "phase", "Gene-Wrought Might": "phase",
+                  "Armour of Contempt": "attack", "Command Re-Roll": None, "Fire Overwatch": None}
+        self.assertEqual({n: duration(pool[n]) for n in expect}, expect)
+        self.assertEqual(covers(pool["Instant of Grace"], "command"),
+                         {(t, p) for t in ("your", "opponent") for p in ("shooting", "fight")})
+        self.assertEqual(covers("phase", "fight"), {("your", "fight")})
+        self.assertEqual(covers("turn", "shooting", "opponent"), {("opponent", "shooting"), ("opponent", "fight")})
+        ba = Side("space_marines/blood_angels", UnitSpec("Assault Intercessor Squad"), detachments=["Angelic Inheritors"])
+        res = {r.name: r.lasts for r in self.engine.options(ba, self.boyz, "fight").resources["attacker"]}
+        self.assertEqual((res["Instant of Grace"], res["Focused Fury"]), ("command", "phase"))
+
     def test_profile(self):
         p = self.engine.profile(Side.of(SM, "Terminator Squad"))
         self.assertEqual({(b.Sv, b.InSv, b.T) for b in p.bodies}, {(2, 4, 6)})
