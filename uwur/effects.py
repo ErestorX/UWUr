@@ -173,9 +173,11 @@ class OnCritical(Modifier):
 
 
 # Kinds of Action (effects outside the attack sequence) and the parameters they take. The values are
-# free tokens (a Dice "D3+3", a number, a roll "4+", a word); `_` stands for a space.
+# free tokens (a Dice "D3+3", a number, a roll "4+", a word); `_` stands for a space, `+` joins several
+# values (through=models+terrain).
 ACTIONS = {
-    "move": "type=normal|advance|fall_back|pile_in|consolidate|surge|reposition|redeploy|any, dist=<inches or dice>, "
+    "move": "type=normal|advance|fall_back|pile_in|consolidate|surge|ingress|reposition|redeploy|any, "
+            "dist=<inches or dice>, "
             "toward=enemy|objective|any, through=models|terrain, auto (no roll), embarked",
     "charge": "after=advance|fall_back|disembark|arrive|shoot, dist=<inches>, auto (succeeds), declare (can declare one)",
     "reserves": "action=place|arrive|deep_strike, where=strategic|board_edge|anywhere, dist=<inches from enemy>, turn=<n>",
@@ -203,9 +205,10 @@ ACTIONS = {
 class Action(Modifier):
     """An effect outside the attack sequence that the engine does not compute (yet): a move, reserves,
     mortal wounds outside attacks, healing, Battle-shock, objective control... Encoded so that its
-    timing, conditions and targets are data (`act <kind> key=value ...`); kinds in ACTIONS."""
+    timing, conditions and targets are data (`act <kind> key=value ...`); kinds in ACTIONS. (The
+    kind is `action`: "kind" is the schema's type tag.)"""
 
-    kind: str
+    action: str
     params: dict[str, str] = field(default_factory=dict)
 
 

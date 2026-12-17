@@ -79,7 +79,7 @@ def card(engine: "Engine", view: str, name: str, detachments=()) -> StratagemCar
     st = find(engine, view, name, detachments)
     limit, scope, more = usage_limit(st.usage) if st.usage else ("phase", "army", "")
     effects = [EffectCard(unparse_effect(e), any(not isinstance(m, Action) for m in e.modifiers),
-                          [m.kind for m in e.modifiers if isinstance(m, Action)]) for e in st.effects]
+                          [m.action for m in e.modifiers if isinstance(m, Action)]) for e in st.effects]
     dets = detachments or [d.name for d in engine.detachments(view) if st in d.stratagems]
     return StratagemCard(st.name, st.category, st.cp, st.text, st.when, st.target, st.timing or read_timing(st),
                          st.targeting or read_targeting(st), duration(st), limit, scope, more or (st.usage or ""),

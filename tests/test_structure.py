@@ -74,6 +74,15 @@ class Cards(unittest.TestCase):
         for s in self.engine.core_stratagems():
             self.assertIsNotNone(s.timing, s.name)
 
+    def test_every_stratagem_says_what_it_does(self):
+        # nothing is only text: each stratagem has effects, computed or Actions (`act ...`)
+        bare = [(view, s.name) for view in self.engine.db.folders() if view != "core_rules"
+                for d in self.engine.detachments(view) for s in d.stratagems if not s.effects]
+        bare += [("core", s.name) for s in self.engine.core_stratagems() if not s.effects]
+        self.assertEqual(bare, [])
+        ingress = self.engine.stratagem_card("space_marines/_space_marines", "Rapid Ingress")
+        self.assertEqual((ingress.modelled, ingress.effects[0].actions), ("none", ["move"]))
+
     def test_card(self):
         c = self.engine.stratagem_card(self.BA, "Instant of Grace", ["Angelic Inheritors"])
         self.assertEqual((c.timing.phases, c.timing.turn, c.lasts, c.cp, c.modelled), (["command"], "your", "command", 1, "full"))

@@ -248,7 +248,7 @@ def unparse_modifier(m: Modifier) -> str:
     if isinstance(m, OnCritical):
         return f"oncrit {m.roll} {{{', '.join(unparse_modifier(x) for x in m.modifiers)}}}"
     if isinstance(m, Action):
-        return " ".join(["act", m.kind, *(f"{k}={v}" if v else k for k, v in m.params.items())])
+        return " ".join(["act", m.action, *(f"{k}={v}" if v else k for k, v in m.params.items())])
     if isinstance(m, Characteristic):
         return f"{m.stat} halve" if m.op == "halve" else f"{m.stat} {m.op} {m.value}"
     raise DSLError(f"cannot unparse {m!r}")
