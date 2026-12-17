@@ -118,6 +118,44 @@ class Rule:
     chapters: list[str] | None = None  # only for these sub-factions (None = all)
     ref: str = ""  # rulebook reference number, e.g. "15.02"
     muster: list[MusterKeywords] = field(default_factory=list)  # keywords units may take at muster
+    # how long one use's effect lasts (uwur.structure.duration): attack | phase | turn | command |
+    # battle | instant; "" = not structured (derived from the text when asked)
+    lasts: str = ""
+
+
+@register
+@dataclass
+class Timing:
+    """When a stratagem is used (uwur.structure.timing). phases: [] = any phase; turn: your |
+    opponent | either; step: start | end | during (on a trigger) | None (any time in the phase);
+    trigger: what it answers (TRIGGERS in uwur.structure: selected_to_shoot, enemy_has_shot,
+    enemy_declared_charge, destroyed... "other" with the text kept); actor: friendly | enemy, the
+    unit whose action triggers it."""
+
+    phases: list[str] = field(default_factory=list)
+    turn: str = "either"
+    step: str | None = None
+    trigger: str | None = None
+    actor: str | None = None
+    text: str = ""
+
+
+@register
+@dataclass
+class Targeting:
+    """What a stratagem targets (uwur.structure.targeting). side: friendly | enemy; count: 1, 2...
+    or "all"; what: unit | model; that: the unit of its trigger ("That ... unit"); units: the
+    phrase naming them (uwur.eligibility); conditions: tokens such as within:6, unengaged, engaged,
+    wounded, below_starting_strength, in_reserves, embarked, charged, on_objective, battle_shocked,
+    not_selected_to_shoot..."""
+
+    side: str = "friendly"
+    count: str = "1"
+    what: str = "unit"  # ("kind" is the schema's type tag)
+    that: bool = False
+    units: str = ""
+    conditions: list[str] = field(default_factory=list)
+    text: str = ""
 
 
 @register
@@ -130,6 +168,8 @@ class Stratagem(Rule):
     target: str = ""
     restrictions: str = ""
     phases: list[str] = field(default_factory=list)  # phases in which it is usable
+    timing: Timing | None = None  # structured `when` (uwur.structure)
+    targeting: Targeting | None = None  # structured `target`
 
 
 @register

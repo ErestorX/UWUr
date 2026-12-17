@@ -9,7 +9,8 @@ from dataclasses import dataclass, field, replace
 from .. import abilities as ab, eligibility
 from ..conditions import AllOf, AnyOf, AttackerHas, Condition, Flag, ModelHas, Not, OwnerHas
 from ..db import slug
-from ..effects import Characteristic, Effect, GrantKeyword, Reroll, RollModifier, SetFlag
+from ..structure import ATTACK_PHASES, duration  # noqa: F401 - API
+from ..effects import Action, Characteristic, Effect, GrantKeyword, Reroll, RollModifier, SetFlag
 from ..engine.resolve import ATTACK_ROLLS
 from ..keywords import keyword_set, matches
 from ..model import Enhancement, Faction, Rule, Stratagem
@@ -170,7 +171,10 @@ def walk(c: Condition | None):
 
 
 def relevant(e: Effect, role: str) -> bool:
-    """Does an effect of a rule owned by the attacker / defender matter for the attack?"""
+    """Does an effect of a rule owned by the attacker / defender matter for the attack? Never an
+    effect made only of Actions (outside the attack sequence: moves, reserves...)."""
+    if e.modifiers and all(isinstance(m, Action) for m in e.modifiers):
+        return False
     if role == "attacker":
         return e.side != "offense" if e.applies_to == "enemy" else e.side != "defense"
     return e.side == "offense" if e.applies_to == "enemy" else e.side != "offense"
@@ -232,31 +236,7 @@ def turn_allowed(st: Stratagem, role: str, phase: str, turn: str | None = None) 
 PHASES = ("command", "movement", "shooting", "charge", "fight")
 
 
-# how long an effect lasts, from the rule text: the first of these phrases in it
-DURATIONS = [(re.compile(p, re.I), d) for p, d in (
-    (r"until (?:that|the attacking|your|that enemy) (?:enemy )?unit has (?:attacked|finished making its attacks?"
-     r"|resolved all of its attacks?)|until there are no (?:wounds|hits) to resolve", "attack"),
-    (r"until the end of the phase", "phase"),
-    (r"until the end of (?:the|this) turn", "turn"),
-    (r"until the start of (?:your|the) next (?:command phase|turn)|until the end of the battle round"
-     r"|until the end of your opponent's next turn", "command"),
-    (r"until the end of the battle\b(?! round)|for the rest of the battle", "battle"))]
-ATTACK_PHASES = ("shooting", "fight")
-
-
-def duration(rule: Rule) -> str | None:
-    """How long one use of the rule's effect lasts: "attack" (one attacking unit's attacks: Armour
-    of Contempt, "until that enemy unit has attacked"), "phase", "turn", "command" (until the start
-    of its player's next Command phase: the rest of that turn and the opponent's turn), "battle";
-    None: instantaneous, or not about attacks (Command Re-Roll, a move). Read from the text; a
-    stratagem it says nothing for lasts its phase when it changes attacks in a Shooting or Fight
-    phase."""
-    found = [(m.start(), d) for p, d in DURATIONS for m in [p.search(rule.text or "")] if m]
-    if found:
-        return min(found)[1]
-    if isinstance(rule, Stratagem) and rule.effects and set(rule.phases) & set(ATTACK_PHASES):
-        return "phase"
-    return None
+# how long an effect lasts: uwur.structure (catalog.duration kept as the API's name)
 
 
 def covers(lasts: "str | Resource | Rule | None", played_in: str, turn: str = "your") -> set[tuple[str, str]]:
@@ -318,7 +298,7 @@ def _self_matters(m, tested: set[str]) -> bool:
     """A `self` modifier the attacks read: a state a rule of the side tests (a Combat Doctrine), a
     core ability (Feel No Pain), a characteristic other than M / OC / Ld, an attack roll; not
     movement, charge or objective control. Keywords: see _matters_later."""
-    if isinstance(m, GrantKeyword):
+    if isinstance(m, (GrantKeyword, Action)):
         return False
     if isinstance(m, SetFlag):
         return m.name in tested

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ..db import Database, default_root
 from ..model import Detachment, Enhancement, Faction, Stratagem
-from . import (allocation, catalog, duel as duels, lists, matrix as matrices, profile as profiles,
+from . import (allocation, cards, catalog, duel as duels, lists, matrix as matrices, profile as profiles,
                sequence as sequences, split as splits, support)
 from .build import ApiError, BuiltSide, build_side, sheet, stratagem_pool
 from .specs import ArmyList, Conditions, Side
@@ -188,6 +188,15 @@ class Engine:
         lent = {"attacker": support.lent_to(self, attacker, cond, att),
                 "defender": support.lent_to(self, defender, cond, dfn)}
         return att, dfn, duels.situation(cond, att, dfn, attacker, defender, lent)
+
+    def stratagem_card(self, view: str, name: str, detachments=()) -> "cards.StratagemCard":
+        """A stratagem as data (cards.py): timing, targeting, lasts, CP and limits, its effects (computed
+        or not: Actions) and the datasheets it can target."""
+        return cards.card(self, view, name, detachments)
+
+    def stratagem_targets(self, view: str, name: str, detachments=()) -> list[str]:
+        """The view's datasheets the stratagem can target (with these detachments)."""
+        return cards.targets(self, view, cards.find(self, view, name, detachments), detachments)
 
     @_locked
     def sequence(self, defender: Side, attacks: list[sequences.Attack], trials: int = 4000,

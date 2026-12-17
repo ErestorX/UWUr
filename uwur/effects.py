@@ -172,6 +172,43 @@ class OnCritical(Modifier):
     modifiers: list[Modifier] = field(default_factory=list)
 
 
+# Kinds of Action (effects outside the attack sequence) and the parameters they take. The values are
+# free tokens (a Dice "D3+3", a number, a roll "4+", a word); `_` stands for a space.
+ACTIONS = {
+    "move": "type=normal|advance|fall_back|pile_in|consolidate|surge|reposition|redeploy|any, dist=<inches or dice>, "
+            "toward=enemy|objective|any, through=models|terrain, auto (no roll), embarked",
+    "charge": "after=advance|fall_back|disembark|arrive|shoot, dist=<inches>, auto (succeeds), declare (can declare one)",
+    "reserves": "action=place|arrive|deep_strike, where=strategic|board_edge|anywhere, dist=<inches from enemy>, turn=<n>",
+    "transport": "action=embark|disembark, after=move|advance|charge|shoot, dist=<inches>",
+    "shoot": "when=now|again|overwatch|on_death|after_advance|after_fall_back|after_charge, snap, target=<keywords>",
+    "fight": "when=now|first|last|again|on_death, pile_in, consolidate",
+    "mortal_wounds": "dice=<dice or n>, roll=<n+>, per=die|model|unit|wound, max=<n>, to=enemy|self|each, "
+                     "within=<inches>, on=<roll name>",
+    "heal": "wounds=<dice or n>, models=<n> (destroyed models returned), full (all lost wounds)",
+    "battle_shock": "test, pass, fail, mod=<n>, reroll, ignore",
+    "objective": "control, sticky, secure, corrupt, contest, oc=<n>, within=<inches>",
+    "cp": "gain=<n>, refund, cost=<n> (to another stratagem: name=<name>)",
+    "visibility": "not_targetable, only_within=<inches>, lone_operative, stealth, hidden",
+    "cannot": "what=shoot|charge|fight|move|advance|fall_back|be_targeted|overwatch|heroic_intervention|stratagems|"
+              "battle_shock|embark|disembark|reserves|..., who=enemy|self",
+    "deploy": "scouts=<inches>, infiltrate, redeploy, set_up=<where>",
+    "roll": "name=<the roll: advance, charge, battle_shock, hazard, d6...>, reroll, mod=<n>, set=<n>",
+    "rule": "name=<a rule or ability the unit gains or uses outside attacks: Deep Strike, Lone Operative...>",
+    "other": "what=<a short description of what the engine has no kind for>",
+}
+
+
+@register
+@dataclass
+class Action(Modifier):
+    """An effect outside the attack sequence that the engine does not compute (yet): a move, reserves,
+    mortal wounds outside attacks, healing, Battle-shock, objective control... Encoded so that its
+    timing, conditions and targets are data (`act <kind> key=value ...`); kinds in ACTIONS."""
+
+    kind: str
+    params: dict[str, str] = field(default_factory=dict)
+
+
 @register
 @dataclass
 class Effect:

@@ -11,6 +11,7 @@
 See docs/api.md."""
 from .allocation import Assignment, Plan, TargetOutcome
 from .build import ApiError, BuiltSide
+from .cards import EffectCard, StratagemCard
 from .catalog import Choice, Resource, RuleInPlay, SituationOptions, WeaponChoice, select_type
 from .duel import DuelResult
 from .engine import Engine
@@ -26,4 +27,4 @@ __all__ = ["Engine", "ArmyList", "UnitSpec", "Side", "Support", "Conditions", "D
            "Assignment", "TargetOutcome", "SituationOptions", "Choice", "RuleInPlay", "WeaponChoice", "select_type",
            "ListReport", "UnitReport", "BuiltSide", "ApiError", "SupportOption", "LentRule", "UnitSplit",
            "SplitOption", "UnitState", "Attack", "StepResult", "SequenceResult", "Resource", "UnitProfile",
-           "BodyProfile"]
+           "BodyProfile", "StratagemCard", "EffectCard"]

@@ -61,6 +61,7 @@ Random values ("+D3 Attacks") are encoded as their rounded average (D26).
 | `ignore hit\|wound\|skill\|ap\|characteristics\|all` | may ignore (detrimental) modifiers (`ap`: the attack's AP; `characteristics` / `all` include skill and AP) |
 | `cover` | the target has the benefit of cover (worsen BS by 1) |
 | `oncrit hit\|wound {AP improve 1, D add 1}` | modifiers applying only to attacks that scored a critical hit / wound |
+| `act <kind> [key=value \| flag ...]` | an effect outside the attack sequence the engine does not compute (yet), encoded so that it is data: `act move type=normal dist=D3+3`, `act reserves action=place where=strategic`, `act mortal_wounds dice=D6 roll=4+ max=6 to=enemy`, `act battle_shock test`, `act objective sticky`, `act cannot what=be_targeted`. Kinds and keys: `uwur.effects.ACTIONS` (move, charge, reserves, transport, shoot, fight, mortal_wounds, heal, battle_shock, objective, cp, visibility, cannot, deploy, roll, rule, other). An effect made only of actions never counts as changing an attack (the options don't offer it, `fidelity` stays about attack maths) |
 | `tweak <name> [value]` | named special behaviour: `rapid_fire_any_range`, `snap_hit_on 4`, `hit_fail_max 3`, `engaged_blast` / `engaged_no_penalty` / `engaged_any_weapon` / `engaged_target` (shooting while engaged or into combat, D50) (engine); `fight_on_death 4`, `deadly_demise_auto` (representation only for now) |
 
 ## Flags
@@ -104,4 +105,5 @@ evaluates.
 - Stratagems are not `optional` (they are in play only when passed in `Situation.attacker_rules` / `defender_rules`); abilities used at will are `optional: yes`.
 - Psychic abilities: the "on a 1 the unit is battle-shocked" risk is noted, not modelled.
 - Auras: encoded as `friendly` (or `enemy`) effects; whether a unit is in range is the caller's choice (pass the rule in that unit's rule list / Situation).
-- Non-attack mortal wound sources (charge impacts, bombs, Haywire Mines, Death Visions…) and fight-on-death are `none` / `tweak fight_on_death` until the engine models them.
+- Non-attack mortal wound sources (charge impacts, bombs, Haywire Mines, Death Visions…) and fight-on-death are `none` / `tweak fight_on_death` until the engine models them; their effect is still encoded with `act` (`act mortal_wounds ...`, `act fight when=on_death`), so that nothing is only text.
+- Every stratagem also carries its structure (`uwur.structure`): `timing` (phases, turn, step, trigger, actor), `targeting` (side, count, unit / model, conditions) and `lasts`, read from its When / Target / text. When the reading is wrong, override it in the stratagem's block: `when: trigger=enemy_has_shot actor=enemy`, `target: side=enemy conditions=within:12,unengaged`, `lasts: turn`.

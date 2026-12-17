@@ -37,6 +37,10 @@ mods       hit+1 | wound-1 | save+1                           RollModifier
            ignore <hit|wound|skill|ap|characteristics|all>    IgnoreModifiers
            cover                                              BenefitOfCover
            oncrit <hit|wound> { <mod>, ... }                  OnCritical
+           act <kind> [key=value | flag ...]                  Action: an effect the engine does not
+                                                              compute (move, reserves, mortal wounds
+                                                              outside attacks, heal, Battle-shock,
+                                                              objectives...), kinds in effects.ACTIONS
 
 Example (Laurels of Triumph):
     off melee bearer if not attacker.doctrine.assault: S improve 1, AP improve 1
@@ -49,7 +53,7 @@ from .abilities import parse_core_ability, parse_weapon_ability
 from .conditions import (AllOf, AnyOf, AttackerHas, Condition, Flag, InPhase, ModelHas, Not, OwnerHas,
                          Stat, TargetHas, WeaponHas, WeaponIs)
 from .dice import Dice
-from .effects import (BenefitOfCover, Characteristic, CriticalOn, Effect, GrantCoreAbility,
+from .effects import (ACTIONS, Action, BenefitOfCover, Characteristic, CriticalOn, Effect, GrantCoreAbility,
                       BoostWeaponAbility, GrantKeyword, GrantWeaponAbility, IgnoreModifiers, Modifier,
                       OnCritical, RemoveKeyword, RemoveWeaponAbility, Reroll, RollModifier, SetFlag, Tweak)
 
@@ -192,6 +196,14 @@ def parse_modifier(text: str) -> Modifier:
         return IgnoreModifiers(m.group(1))
     if t == "cover":
         return BenefitOfCover()
+    if m := re.fullmatch(r"act\s+(\w+)((?:\s+[\w.+-]+(?:=[^\s,]+)?)*)", t):
+        if m.group(1) not in ACTIONS:
+            raise DSLError(f"unknown action {m.group(1)!r} (kinds: {', '.join(ACTIONS)})")
+        params = {}
+        for tok in m.group(2).split():
+            k, _, v = tok.partition("=")
+            params[k] = v
+        return Action(m.group(1), params)
     if m := re.fullmatch(r"oncrit\s+(hit|wound)\s*\{(.*)\}", t):
         return OnCritical(m.group(1), [parse_modifier(x) for x in _split_top(m.group(2))])
     if m := re.fullmatch(r"(\w+)\s+(\w+)(?:\s+(\S+))?", t):
@@ -235,6 +247,8 @@ def unparse_modifier(m: Modifier) -> str:
         return "cover"
     if isinstance(m, OnCritical):
         return f"oncrit {m.roll} {{{', '.join(unparse_modifier(x) for x in m.modifiers)}}}"
+    if isinstance(m, Action):
+        return " ".join(["act", m.kind, *(f"{k}={v}" if v else k for k, v in m.params.items())])
     if isinstance(m, Characteristic):
         return f"{m.stat} halve" if m.op == "halve" else f"{m.stat} {m.op} {m.value}"
     raise DSLError(f"cannot unparse {m!r}")
