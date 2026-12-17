@@ -10,19 +10,21 @@ stratagems, designed to plug into a mathhammer-style calculator.
 | [data-model.md](data-model.md) | The Python/JSON representation, the database layout and the engine |
 | [encoding.md](encoding.md) | How rules are encoded: the DSL, flags, conventions |
 | [core-rules-11e.md](core-rules-11e.md) | What matters in the 11th-ed core rules, 10th→11th differences |
+| [test-plan-from-command-center.md](test-plan-from-command-center.md) | Large-scale test and improvement plan (with the 40k App), structured stratagems (section 11) |
 
 ## Layout
 
 ```
 uwur/              library: dice, keywords, abilities, conditions, effects, model, army, schema, dsl,
-                   db, eligibility, sealed (encrypted bundle), webapi (JSON adapter for the UI)
+                   db, eligibility, structure (stratagem timing / targeting / lasts), sealed (encrypted
+                   bundle), webapi (JSON adapter for the UI); testing/ (generated test lists)
 uwur/api/          the engine facade for applications (docs/api.md): specs, catalog, duel, matrix,
-                   allocation, lists, support
+                   allocation, lists, support, split, sequence, profile, cards
 uwur/engine/       resolve (rules -> numbers), analytic (expected values), vsim (Monte-Carlo,
                    vectorised), simulate (one-trial-at-a-time reference)
 uwur/importers/    NewRecruit list importer
 UWUr_db.enc        the database, encrypted (uwur/sealed.py; opened with the key, docs/api.md)
-tools/             build_ui, serve_ui
+tools/             build_ui, serve_ui, make_corpus (test lists -> corpus/)
 ui/                mathhammer page and datasheet browser (data.js is generated)
 tests/             python -m unittest  (tests/test_db.py runs over the whole database)
 ```
