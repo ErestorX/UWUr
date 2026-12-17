@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .build import ApiError
-from .catalog import enhancement_eligible
+from .catalog import enhancement_eligible, enhancement_waivers, enhancement_words
 from .specs import ArmyList, UnitSpec
 
 if TYPE_CHECKING:
@@ -75,9 +75,11 @@ def validate(engine: "Engine", army: ArmyList) -> ListReport:
             if part.datasheet not in allowed:
                 warnings.append(f"{part.datasheet} cannot be included with these detachments")
             if part.enhancement:
-                from ..eligibility import sheet_words
                 enh = next((e for d in dets for e in d.enhancements if e.name == part.enhancement), None)
-                if enh and not enhancement_eligible(enh, sheet_words(engine.datasheet(army.view, part.datasheet))):
+                words = enhancement_words(engine.datasheet(army.view, part.datasheet), dets, part.keywords)
+                waive = enhancement_waivers(enh, list(engine.enhancement_words(army.view, army.detachments).values())) \
+                    if enh else set()
+                if enh and not enhancement_eligible(enh, words, waive):
                     warnings.append(f"{part.datasheet} is not eligible for {enh.name}")
         try:
             built = engine.build(army.side(i), army.selections)

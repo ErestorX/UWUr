@@ -2,6 +2,7 @@
 browser pages): phrasings, and an audit of every stratagem and enhancement in the database."""
 import unittest
 
+from uwur.api.catalog import muster_options
 from uwur.db import Database
 from uwur.eligibility import granted_keywords, matches, parse, sheet_words
 
@@ -80,8 +81,8 @@ class Audit(unittest.TestCase):
         for _, f in self.views():
             for det in f.detachments:
                 rules = [*det.rules, *det.enhancements]
-                words = [sheet_words(d) | {w for k in granted_keywords(d, rules) for w in (k, *k.split())}
-                         for d in f.datasheets]
+                words = [sheet_words(d) | {w for k in [*granted_keywords(d, rules), *muster_options(d, [det])]
+                                           for w in (k, *k.split())} for d in f.datasheets]
                 for it, text in [*((s, s.target) for s in det.stratagems),
                                  *((e, e.eligibility) for e in det.enhancements)]:
                     alts = parse(text)
@@ -98,7 +99,8 @@ class Audit(unittest.TestCase):
                 known |= sheet_words(d)
             for det in f.detachments:
                 rules = [*det.rules, *det.enhancements]
-                known |= {w for d in f.datasheets for k in granted_keywords(d, rules) for w in (k, *k.split())}
+                known |= {w for d in f.datasheets for k in [*granted_keywords(d, rules), *muster_options(d, [det])]
+                          for w in (k, *k.split())}
                 texts += [s.target for s in det.stratagems] + [e.eligibility for e in det.enhancements]
         bad = {w for t in texts for a in parse(t) for cands in a["need"] for c in cands for w in c.split(" ")
                if w not in known and not (w.endswith("S") and w[:-1] in known)}

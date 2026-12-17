@@ -60,7 +60,8 @@ def item_points(ds: Datasheet, unit: Unit) -> int:
     return sum(items[n] for n in carried if n in items)
 
 
-def _component(f: Faction, spec: UnitSpec, notes: list[str], detachments: list[str] = ()) -> tuple[Unit, Datasheet, int]:
+def _component(f: Faction, spec: UnitSpec, notes: list[str], detachments: list[str] = (),
+               dets: list[Detachment] = ()) -> tuple[Unit, Datasheet, int]:
     ds = sheet(f, spec.datasheet)
     # one of the two halves of a split unit: its own counts, under the composition's minimum
     counts = {ln.model: (spec.counts or {}).get(ln.model, 0) for ln in ds.composition} if spec.split         else ds.clamp_counts(spec.counts)
@@ -74,6 +75,13 @@ def _component(f: Faction, spec: UnitSpec, notes: list[str], detachments: list[s
     unit = build_unit(ds, counts, wargear or None, army_rules=f.army_rules, keyword_choice=spec.keyword_choice,
                       bounded=not spec.split)
     extra = {k.upper() for d in detachments for k in ds.detachment_keywords.get(d, [])}
+    if spec.keywords:  # taken at muster (Rule.muster: Steel Hammer's CHARACTER, a Mark of Chaos)
+        from .catalog import muster_options
+        offered = set(muster_options(ds, dets))
+        refused = [k for k in spec.keywords if k.upper() not in offered]
+        if refused:
+            notes.append(f"{ds.name}: keywords not offered by the detachments ignored: {refused}")
+        extra |= {k.upper() for k in spec.keywords if k.upper() in offered}
     if extra:  # e.g. SHADOW LEGION in the Shadow Legion detachment
         for m in unit.models:
             m.keywords = m.keywords | extra
@@ -148,7 +156,7 @@ def build_side(db: Database, f: Faction, side: Side, selections: dict | None = N
     enhancements = {e.name: e for d in dets for e in d.enhancements}
 
     specs = [side.unit] + list(side.unit.attached)
-    parts = [_component(f, spec, notes, side.detachments) for spec in specs]
+    parts = [_component(f, spec, notes, side.detachments, dets) for spec in specs]
     total = sum(p for _, _, p in parts)
     body = parts[0][0]
     unit = attach_all(body, [u for u, _, _ in parts[1:]]) if len(parts) > 1 else body

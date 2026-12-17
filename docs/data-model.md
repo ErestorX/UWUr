@@ -19,9 +19,9 @@ dice are `"D6+2"` strings (fixed values are plain integers).
 | `CompositionLine` | model, min, max, default `wargear` (weapon / wargear-ability names), `split_from` / `split_per` (models added during the battle: Horrors' Split) |
 | `PointsCost` | models, points, `tier` ("1st-2nd units", "3rd+ units": `covers(copy)`, D46), `item` (wargear surcharge), `chapters`, `composition` (the model breakdown a row prices) |
 | `Attachment` | role (leader / support), `units`, `chapters` |
-| `Rule` | name, **text**, **encoding** (DSL), **effects**, **fidelity**, optional, picks (options selected together), picks_detachment, grants (army rules given to keyworded units), usage, notes, tags, chapters, ref |
+| `Rule` | name, **text**, **encoding** (DSL), **effects**, **fidelity**, optional, picks (options selected together), picks_detachment, grants (army rules given to keyworded units), usage, notes, tags, chapters, ref, `muster` (`MusterKeywords`: keywords units may take when the army is mustered, `UnitSpec.keywords`: all of `keywords`, or one of them with `one_of`, for the `units` a TARGET-like phrase names) |
 | `Stratagem(Rule)` | + cp, category, turn (your / opponent / either), when, target, restrictions, phases |
-| `Enhancement(Rule)` | + points, eligibility, upgrade (unit-level), `weapons` (granted weapons) |
+| `Enhancement(Rule)` | + points, eligibility, upgrade (unit-level: UPGRADE, or a text starting "<KEYWORD> unit only"), `weapons` (granted weapons) |
 
 Abilities (`uwur/abilities.py`): one class per weapon ability (`Anti`, `Blast`, `Cleave`, `Melta`,
 `RapidFire`, `SustainedHits` carry a value; the rest are markers; unknown ones become

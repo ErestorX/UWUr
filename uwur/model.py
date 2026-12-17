@@ -84,6 +84,19 @@ class Weapon:
 
 @register
 @dataclass
+class MusterKeywords:
+    """Keywords a detachment lets units take when the army is mustered: Steel Hammer's "select one
+    or more ASTRA MILITARUM TITANIC units ... to gain the CHARACTER keyword", Pactbound Zealots'
+    Mark of Chaos. units: the units it applies to (a TARGET-like phrase, uwur.eligibility);
+    one_of: the unit takes one of `keywords` (a choice), else it may take them all."""
+
+    keywords: list[str]
+    units: str
+    one_of: bool = False
+
+
+@register
+@dataclass
 class Rule:
     """Any rule: datasheet ability, wargear ability, army rule, detachment rule..."""
 
@@ -104,6 +117,7 @@ class Rule:
     tags: list[str] = field(default_factory=list)  # e.g. ["psychic"], section names
     chapters: list[str] | None = None  # only for these sub-factions (None = all)
     ref: str = ""  # rulebook reference number, e.g. "15.02"
+    muster: list[MusterKeywords] = field(default_factory=list)  # keywords units may take at muster
 
 
 @register

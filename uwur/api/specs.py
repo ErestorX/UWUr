@@ -70,6 +70,8 @@ class UnitSpec:
     attached: Leader / support units joined to this one (bodyguard first, attached after)
     copy:    which unit of its datasheet this is in the list (2 for the 2nd...), for stepped
              points ("1st-2nd units" / "3rd+ units"); None = the 1st. ArmyList.side fills it.
+    keywords: keywords the army's detachments let this unit take when mustering
+             (Rule.muster: Steel Hammer's CHARACTER on a Baneblade, a Pactbound Zealots Mark of Chaos)
     split:   set on the units Engine.split makes: their counts may be under the datasheet's minimum"""
 
     datasheet: str
@@ -81,6 +83,7 @@ class UnitSpec:
     label: str | None = None  # display name in the app (default: "Leader + Bodyguard")
     copy: int | None = None
     split: UnitSplit | None = None
+    keywords: list[str] = field(default_factory=list)
 
     @property
     def name(self) -> str:

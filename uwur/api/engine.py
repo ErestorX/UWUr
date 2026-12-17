@@ -54,6 +54,7 @@ class Engine:
         self._factions: dict[str, Faction] = {}
         self._built: dict[str, BuiltSide] = {}
         self._states: dict[str, set[str]] = {}
+        self._enh_words: dict[tuple, dict[str, set[str]]] = {}
         self.lock = threading.RLock()
 
     # ------------------------------------------------------------------ catalogue
@@ -111,9 +112,18 @@ class Engine:
         out = [e for d in self._dets(view, detachments) for e in d.enhancements]
         if datasheet is None:
             return out
-        from ..eligibility import sheet_words
-        words = sheet_words(self.datasheet(view, datasheet))
-        return [e for e in out if catalog.enhancement_eligible(e, words)]
+        words = self.enhancement_words(view, detachments)
+        mine = words.get(datasheet) or catalog.enhancement_words(self.datasheet(view, datasheet), self._dets(view, detachments))
+        return [e for e in out if catalog.enhancement_eligible(e, mine, catalog.enhancement_waivers(e, list(words.values())))]
+
+    def enhancement_words(self, view: str, detachments=()) -> dict[str, set[str]]:
+        """Each datasheet's keyword words for enhancement eligibility with these detachments
+        (catalog.enhancement_words), cached."""
+        key = (view, tuple(sorted(detachments)))
+        if key not in self._enh_words:
+            dets = self._dets(view, detachments)
+            self._enh_words[key] = {ds.name: catalog.enhancement_words(ds, dets) for ds in self.datasheets(view, detachments)}
+        return self._enh_words[key]
 
     # ------------------------------------------------------------------ units
     @_locked

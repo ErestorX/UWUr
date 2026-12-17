@@ -204,6 +204,38 @@ class Blocks(unittest.TestCase):
         self.assertEqual(self.engine.options(lucius, guard, "fight").choices["attacker"]["Epic Challenge"].labels,
                          ["Lucius the Eternal"])
 
+    def test_every_enhancement_has_a_bearer(self):
+        # muster keywords (Steel Hammer, Houndpack Lance, Marks of Chaos), granted keywords (Contagion
+        # Engines), "unit only" upgrades (Corsairs) and "unless otherwise stated" (Trygon Prime, Pirate Prince)
+        explained = {("space_marines/space_wolves", "Narthecis Gauntlet")}  # no Apothecary Biologis for Space Wolves
+        unusable = []
+        for view in self.engine.db.folders():
+            if view == "core_rules":
+                continue
+            for d in self.engine.detachments(view):
+                names = {x.name for ds in self.engine.datasheets(view, [d.name])
+                         for x in self.engine.enhancements(view, [d.name], ds.name)}
+                unusable += [(view, en.name) for en in d.enhancements if en.name not in names]
+        self.assertEqual(sorted(set(unusable) - explained), [])
+        cases = {("aeldari", "Eldritch Raiders", "Pirate Prince"): "Prince Yriel",
+                 ("tyranids", "Subterranean Assault", "Trygon Prime"): "Trygon",
+                 ("astra_militarum", "Steel Hammer", "Titan Killer"): "Baneblade",
+                 ("chaos_space_marines", "Pactbound Zealots", "Eye of Tzeentch"): "Chaos Lord"}
+        for (view, det, enh), ds in cases.items():
+            self.assertIn(enh, [x.name for x in self.engine.enhancements(view, [det], ds)], (view, enh))
+
+    def test_muster_keywords_in_lists(self):
+        from uwur.api import ArmyList
+        army = ArmyList("chaos_space_marines", ["Pactbound Zealots"],
+                        [UnitSpec("Chaos Lord", enhancement="Eye of Tzeentch", keywords=["TZEENTCH"]),
+                         UnitSpec("Chaos Lord", enhancement="Talisman of Burning Blood", keywords=["TZEENTCH"])])
+        self.assertEqual([w for w in self.engine.validate(army).warnings if "eligible" in w],
+                         ["Chaos Lord is not eligible for Talisman of Burning Blood"])
+        baneblade = ArmyList("astra_militarum", ["Steel Hammer"],
+                             [UnitSpec("Baneblade", enhancement="Titan Killer", keywords=["CHARACTER"])])
+        self.assertFalse([w for w in self.engine.validate(baneblade).warnings if "eligible" in w])
+        self.assertIn("CHARACTER", self.engine.build(baneblade.side(0)).unit.keywords)
+
     def test_profile(self):
         p = self.engine.profile(Side.of(SM, "Terminator Squad"))
         self.assertEqual({(b.Sv, b.InSv, b.T) for b in p.bodies}, {(2, 4, 6)})

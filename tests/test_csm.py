@@ -61,13 +61,21 @@ class ChaosSpaceMarines(unittest.TestCase):
         self.assertEqual((p["lethal"], p["sustained"]), (False, None))
 
     def test_marks_of_chaos(self):
-        att = {**self.legionaries, "detachments": ["Pactbound Zealots"]}
-        p = self.pools(att, self.boyz, phase="fight", weapons=["Close combat weapon"],
-                       selections={"Dark Pacts": "lethal_hits", "Marks of Chaos": "khorne"})
-        self.assertEqual(p["Close combat weapon"]["crit_hit"], 5)
-        p = self.pools(att, self.boyz, phase="fight", weapons=["Close combat weapon"],
-                       selections={"Dark Pacts": "sustained_hits", "Marks of Chaos": "khorne"})
-        self.assertEqual(p["Close combat weapon"]["crit_hit"], 6)
+        # the mark is a keyword the unit takes at muster (Rule.muster, UnitSpec.keywords)
+        from uwur.api import Conditions, Engine, Side
+        e = Engine(DB_ROOT)
+        boyz = Side.of("orks", "Boyz")
+
+        def crit(keywords, pact):
+            side = Side.of(C, "Legionaries", detachments=["Pactbound Zealots"], keywords=keywords,
+                           selections={"Dark Pacts": pact})
+            r = e.duel(side, boyz, Conditions(phase="fight"), weapons=["Close combat weapon"])
+            return r.pools[0]["crit_hit"], r.attacker["notes"]
+        self.assertEqual(crit(["KHORNE"], "lethal_hits"), (5, []))
+        self.assertEqual(crit(["KHORNE"], "sustained_hits")[0], 6)
+        self.assertEqual(crit([], "lethal_hits")[0], 6)
+        refused = Side.of(C, "Legionaries", keywords=["KHORNE"])  # no Pactbound Zealots: no mark
+        self.assertIn("not offered", e.duel(refused, boyz, Conditions(phase="fight")).attacker["notes"][0])
 
     def test_two_augmentations(self):
         att = {**self.legionaries, "detachments": ["Creations of Bile"]}

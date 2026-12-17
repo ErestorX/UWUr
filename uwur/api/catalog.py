@@ -504,7 +504,43 @@ def _words(built: BuiltSide) -> list[set[str]]:
         words = eligibility.sheet_words(ds)
         for k in eligibility.granted_keywords(ds, rules):
             words |= {k, *k.split()}
+        for m in built.unit.models:  # the keywords it took at muster (UnitSpec.keywords) among them
+            if m.component == ds.name:
+                words |= {w for k in m.keywords for w in (k, *k.split())}
         out.append(words)
+    return out
+
+
+def muster_options(ds, dets) -> list[str]:
+    """The keywords the detachments let this datasheet take when mustering (Rule.muster)."""
+    words = eligibility.sheet_words(ds)
+    return [k for d in dets for r in d.rules for m in r.muster
+            if eligibility.matches(eligibility.parse(m.units), words) is not False for k in m.keywords]
+
+
+def enhancement_words(ds, dets, keywords=None) -> set[str]:
+    """The keyword words an enhancement's eligibility is checked against: the datasheet's, those the
+    detachments' rules grant it, and those it takes at muster (`keywords`: the unit's own, None:
+    any it could take)."""
+    rules = [r for d in dets for r in d.rules]
+    words = eligibility.sheet_words(ds)
+    taken = muster_options(ds, dets) if keywords is None else keywords
+    for k in [*eligibility.granted_keywords(ds, rules), *taken]:
+        words |= {k.upper(), *k.upper().split()}
+    return words
+
+
+def enhancement_waivers(enh: Enhancement, sheets_words: list[set[str]]) -> set[str]:
+    """"Unless otherwise stated" (Muster Armies: only CHARACTER units, never EPIC HEROES): an
+    enhancement whose eligibility names only non-CHARACTER datasheets (Trygon Prime: TRYGON) or only
+    EPIC HEROES (Pirate Prince: PRINCE YRIEL) states otherwise for them."""
+    alts = eligibility.parse(enh.eligibility)
+    named = [w for w in sheets_words if eligibility.matches(alts, w)] if alts else []
+    out = set()
+    if named and all("CHARACTER" not in w for w in named):
+        out.add("character")
+    if named and all("EPIC HERO" in w for w in named):
+        out.add("epic hero")
     return out
 
 
@@ -516,10 +552,13 @@ def stratagem_targets(st: Stratagem, built: BuiltSide) -> bool | None:
     return any(eligibility.matches(alts, w) for w in _words(built))
 
 
-def enhancement_eligible(enh: Enhancement, words: set[str]) -> bool:
+def enhancement_eligible(enh: Enhancement, words: set[str], waive: set[str] = frozenset()) -> bool:
     """Enhancements go to CHARACTER models (an UPGRADE to a unit), never an EPIC HERO, and only
-    to the units their eligibility names."""
-    if "EPIC HERO" in words or (not enh.upgrade and "CHARACTER" not in words):
+    to the units their eligibility names; waive: what the enhancement states otherwise
+    (enhancement_waivers)."""
+    if "EPIC HERO" in words and "epic hero" not in waive:
+        return False
+    if not enh.upgrade and "CHARACTER" not in words and "character" not in waive:
         return False
     return eligibility.matches(eligibility.parse(enh.eligibility), words) is not False
 
