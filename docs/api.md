@@ -237,6 +237,17 @@ Built units are cached by the engine: treat what `engine.build(side)` returns as
 engine can be shared between threads: it computes one matchup at a time (`engine.lock`, which code
 resolving an `engine.matchup(...)` itself must hold too).
 
+## Test lists
+
+`python tools/make_corpus.py` writes test lists for every faction view to `corpus/<view>/*.json`
+(`uwur.testing.corpus`), in the 40k App's list format `{"format": 1, "source": "", "army":
+ArmyList.to_dict()}` with points and `validate()` warnings: a list per detachment (a bearer for each
+enhancement, with the muster keyword it needs; the datasheets its stratagems target; supporting
+units), coverage lists for the other datasheets, max-size, stepped-points and split-unit lists, and
+`corpus/_panel`, the targets every unit is tested against. Units carry "armoury" loadouts (the option
+weapons their wargear options name): not legal lists, made to exercise the rules.
+`tests/test_corpus.py` checks two views, every view with `UWUR_SLOW=1`.
+
 ## What is not modelled
 
 Movement, Battle-shock, objectives, CP budgets (`Resource` says what each stratagem costs; spending is the app's), and resources such as Pain tokens, Yield Points or Battle

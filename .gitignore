@@ -8,3 +8,5 @@ uwur.key
 *.key
 # the plain database stays local: the repository carries UWUr_db.enc
 UWUr_db/
+# generated test lists (tools/make_corpus.py)
+corpus/
