@@ -382,7 +382,7 @@ minutes in one process: fine for a nightly run, too slow before each publish.
 |---|---|---|---|
 | 0 | Enhancement eligibility gaps (section 6, item 8) | 22 enhancements unusable today; small, self-contained | 1 day |
 | 1 | Corpus generator (section 1, from the app's interim script) + L2 invariants | Shared with the app's plan; catches crashes and gross errors at once | 2 days |
-| 1b | `Engine.explain` (moved up: the Auspex's "applied / why not" marks need it) | The app's top priority too | 2 days |
+| 1b | `Engine.explain`: **done 2026-12-19** (D59) | The app's top priority too | — |
 | 2 | L3 inert sweep + report (sections 3, 4) | Finds the bug class the app kept finding, all at once | 2 days, then fixes |
 | 3 | L4 options checks | Second biggest source of app requests | 1-2 days |
 | 4 | Golden snapshot (L7) | Guards everything after it | 0.5 day |
