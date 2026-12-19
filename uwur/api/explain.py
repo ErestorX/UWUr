@@ -51,6 +51,10 @@ class ExplainEntry:
     fidelity: str = "full"
     notes: str = ""
     kind: str = "rule"  # rule | stratagem | weapon ability | core ability
+    # applied rules that only grant weapon abilities / set states: what they grant ("[RAPID FIRE 1]",
+    # "riled_up"), and, when none of it is active in this duel, why ("[RAPID FIRE 1]: needs half range")
+    granted: list[str] = field(default_factory=list)
+    inert_because: str = ""
 
 
 @dataclass
@@ -131,6 +135,50 @@ def _why_not(rule, effects, role: str, ctx, sit, has_attacks: bool) -> tuple[str
     if not has_attacks:
         return "not_this_phase_or_weapon", "no attack made", None
     return "no_effect_in_duel", "no effect on these attacks", None
+
+
+# --------------------------------------------------------------------------- granted abilities
+def _inactive(a, sit, pools, target_keywords) -> str:
+    """Why a weapon ability does nothing in this duel ("" if it may act): its own unmet condition."""
+    if isinstance(a, ab.Anti) and not kw_matches(a.keywords, target_keywords):
+        return f"target not {a.keywords}"
+    if type(a) in WEAPON_NEEDS:
+        flag, why = WEAPON_NEEDS[type(a)]
+        if flag in sit.flags:
+            return ""
+        if flag == "target.within_half_range":
+            if sit.distance is not None and any(p.ra.range and sit.distance <= p.ra.range / 2 for p in pools):
+                return ""
+            return why
+        return why
+    if isinstance(a, NO_DUEL_EFFECT):
+        return "no effect on the attack rolls"
+    return ""
+
+
+def _granted(applied_mods, sit, pools, target_keywords, tested: set[str]) -> tuple[list[str], str]:
+    """For a rule whose applied modifiers only grant / boost weapon abilities or set states: what it
+    grants, and why none of it acts here ("" when something does, or when it does more than grant)."""
+    from ..dsl import ability_text
+    from ..effects import BoostWeaponAbility, GrantWeaponAbility, SetFlag
+    if not applied_mods or not all(isinstance(m, (GrantWeaponAbility, BoostWeaponAbility, SetFlag)) for m in applied_mods):
+        return [], ""
+    granted, reasons, active = [], [], False
+    for m in applied_mods:
+        if isinstance(m, SetFlag):
+            name = m.name
+            why = "" if m.name in tested else "nothing it enables applies here"
+        else:
+            name = f"[{ability_text(m.ability).upper()}]"
+            why = _inactive(m.ability, sit, pools, target_keywords)
+        if name in granted:
+            continue
+        granted.append(name)
+        if why:
+            reasons.append(f"{name}: {why}")
+        else:
+            active = True
+    return granted, "" if active else "; ".join(reasons)
 
 
 # --------------------------------------------------------------------------- weapon / core abilities
@@ -221,12 +269,17 @@ def explain(engine: "Engine", attacker: Side, defender: Side, conditions: Condit
     owner_of = {id(r): "attacker" for r in att_rules} | {id(r): "defender" for r in def_rules}
     applied: dict[int, list[str]] = {}
 
+    mods: dict[int, list] = {}  # rule -> the modifiers of its effects that applied
+    tests: list = []  # the effects that applied (the flags they test enable them)
+
     def note(found, pool_id):
         for rule, e in found:
             if any(not isinstance(m, Action) for m in e.modifiers):
                 ids = applied.setdefault(id(rule), [])
                 if pool_id not in ids:
                     ids.append(pool_id)
+                mods.setdefault(id(rule), []).extend(m for m in e.modifiers if not isinstance(m, Action))
+                tests.append(e)
 
     contexts = []
     for p in pools:
@@ -241,6 +294,14 @@ def explain(engine: "Engine", attacker: Side, defender: Side, conditions: Condit
             note(gather(dfn.unit, m, ("defense", "self"), mctx, sit, sit.defender_rules, ra.weapon, att_rules,
                         "defender"), p.id)
     base_ctx = contexts[0] if contexts else context(att.unit, dfn.unit, None, sit)
+    # a state a rule sets acts only if an effect testing it applied (attacker.<state> / target.<state>)
+    # and does something itself (not only grant an ability that does nothing here: [ASSAULT])
+    from ..effects import BoostWeaponAbility, GrantWeaponAbility
+    used_flags = {c.name for e in tests for c in catalog.walk(e.condition) if isinstance(c, Flag)
+                  and not all(isinstance(m, (GrantWeaponAbility, BoostWeaponAbility))
+                              and _inactive(m.ability, sit, pools, dfn.unit.keywords) for m in e.modifiers)}
+    tested = {"attacker": {f[9:] for f in used_flags if f.startswith("attacker.")},
+              "defender": {f[7:] for f in used_flags if f.startswith("target.")}}
 
     for role, built, rules in (("attacker", att, sit.attacker_rules), ("defender", dfn, sit.defender_rules)):
         own, lent = {id(r) for r in built.rules}, {id(r) for r in rules}
@@ -254,6 +315,8 @@ def explain(engine: "Engine", attacker: Side, defender: Side, conditions: Condit
             effects = _attack_effects(rule, role)
             if id(rule) in applied:
                 entry.pools = list(applied[id(rule)])
+                entry.granted, entry.inert_because = _granted(mods[id(rule)], sit, pools, dfn.unit.keywords,
+                                                              tested[role])
             elif not rule.effects:
                 entry.status, entry.reason = "not_modelled", f"fidelity {rule.fidelity}" + (f": {rule.notes}" if rule.notes else "")
             elif not effects and any(not isinstance(m, Action) for e in rule.effects for m in e.modifiers):
